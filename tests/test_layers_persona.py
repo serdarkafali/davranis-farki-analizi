@@ -9,7 +9,6 @@ from dfa.emulator.persona import (
     build_shell_script,
     generate_persona,
     install_persona_apps,
-    make_photos,
 )
 from dfa.emulator.realism import fingerprint_notes
 
@@ -41,46 +40,41 @@ class TestPersona:
 
     def test_sizes_and_fake_numbers(self):
         p = generate_persona()
-        assert len(p.contacts) == 24 and len({c.number for c in p.contacts}) == 24
-        assert all(c.number.startswith("+90555") for c in p.contacts)  # gerçek operatör aralığı değil
-        assert p.calls and p.sms and p.events and p.photo_count > 0
-        assert {c.call_type for c in p.calls} <= {1, 2, 3}
+        assert len(p.sms) == 36 and len(p.events) == 8
+        assert all(m.number.startswith("+90555") for m in p.sms)  # gerçek operatör aralığı değil
+        assert any(m.incoming for m in p.sms) and any(not m.incoming for m in p.sms)
 
-    def test_calls_and_sms_refer_to_known_contacts(self):
-        p = generate_persona()
-        numbers = {c.number for c in p.contacts}
-        assert {c.number for c in p.calls} <= numbers
-        assert {m.number for m in p.sms} <= numbers
+    def test_sms_are_in_the_past(self):
+        assert all(m.seconds_ago > 0 for m in generate_persona().sms)
 
-    def test_shell_script_counts_and_quoting(self):
+
+class TestShellScript:
+    def test_counts_of_inserts(self):
         p = generate_persona()
         s = build_shell_script(p, simdi_ms=1_700_000_000_000)
         assert s.startswith("#!/system/bin/sh")
-        assert s.count("insert --uri content://com.android.contacts/raw_contacts") == len(p.contacts)
-        assert s.count("vnd.android.cursor.item/phone_v2") == len(p.contacts)
-        assert s.count("insert --uri content://call_log/calls") == len(p.calls)
-        assert s.count("content insert --uri content://sms") == len(p.sms)
+        assert s.count("insert --uri content://sms") == len(p.sms)
         assert s.count("insert --uri content://com.android.calendar/events") == len(p.events)
 
-    def test_single_quote_is_escaped_for_the_shell(self):
-        # "Ahmet'in doğum günü" gibi başlıklar tek tırnaklı kabuk argümanını bozmamalı
+    def test_does_not_touch_v1_contacts_calls_or_photos(self):
+        """v1'in temiz_B snapshot'ı rehber, arama ve fotoğraf içerir; bu katman onlara dokunmamalı."""
         s = build_shell_script(generate_persona(), 1_700_000_000_000)
-        assert "Ahmet'\\''in doğum günü" in s or "Ahmet'in" not in s
+        for yasak in ("com.android.contacts", "call_log", "DCIM", "media/external"):
+            assert yasak not in s
 
-    def test_timestamps_are_in_the_past_for_calls_and_sms(self):
-        simdi = 1_700_000_000_000
-        p = generate_persona()
-        assert all(c.seconds_ago > 0 for c in p.calls)
-        assert all(m.seconds_ago > 0 for m in p.sms)
-        s = build_shell_script(p, simdi)
-        assert f"date:l:{simdi}" not in s
+    def test_wipes_own_old_data_before_inserting(self):
+        s = build_shell_script(generate_persona(), 1_700_000_000_000)
+        ilk_ekleme = s.index("content insert")
+        assert 0 <= s.index("content delete --uri content://sms") < ilk_ekleme
+        assert 0 <= s.index("events?caller_is_syncadapter") < ilk_ekleme
 
-    def test_photos_are_valid_jpegs_and_reproducible(self, tmp_path):
-        a = make_photos(tmp_path / "a", 2)
-        b = make_photos(tmp_path / "b", 2)
-        assert [f.name for f in a] == [f.name for f in b]
-        assert a[0].read_bytes()[:2] == b"\xff\xd8"  # JPEG başlığı
-        assert a[0].read_bytes() == b[0].read_bytes()
+    def test_calendar_id_is_read_from_the_device(self):
+        s = build_shell_script(generate_persona(), 1_700_000_000_000)
+        assert "calendar_id:i:$cal" in s and "calendar_id:i:1 " not in s
+
+    def test_single_quote_is_escaped_for_the_shell(self):
+        s = build_shell_script(generate_persona(), 1_700_000_000_000)
+        assert "Ahmet'in" not in s  # kaçırılmamış tek tırnak kabuk argümanını bozardı
 
 
 class _FakeAdb:
@@ -129,30 +123,3 @@ class TestFingerprintNotes:
     def test_cpu_note_only_when_layer_is_on(self):
         n = fingerprint_notes(frozenset({"gpu"}), False, None, "ab" * 32, ["gpu"], ["gpu"])
         assert not any(x.startswith("cpuinfo_maske") for x in n)
-
-
-class TestIdempotentScript:
-    def test_wipes_old_data_before_inserting(self):
-        s = build_shell_script(generate_persona(), 1_700_000_000_000)
-        ilk_ekleme = s.index("content insert")
-        for silme in (
-            "raw_contacts?caller_is_syncadapter",
-            "content delete --uri content://call_log/calls",
-            "content delete --uri content://sms",
-            "rm -f /sdcard/DCIM/Camera/*",
-        ):
-            assert 0 <= s.index(silme) < ilk_ekleme
-
-    def test_contact_ids_are_read_from_the_device_not_assumed(self):
-        s = build_shell_script(generate_persona(), 1_700_000_000_000)
-        assert "raw_contact_id:i:$rid" in s and "raw_contact_id:i:1 " not in s
-        assert "calendar_id:i:$cal" in s
-
-
-def test_photo_names_do_not_depend_on_cache(tmp_path):
-    """Hata: önbellekte dosya varken adlar kayıyordu; cihaza ikinci sette farklı adlı 12 dosya daha gidiyordu."""
-    ilk = make_photos(tmp_path, 4)
-    ikinci = make_photos(tmp_path, 4)  # aynı klasör -> hepsi önbellekten
-    assert [f.name for f in ilk] == [f.name for f in ikinci]
-    assert len({f.name for f in ilk}) == 4
-    assert len(list(tmp_path.glob("*.jpg"))) == 4

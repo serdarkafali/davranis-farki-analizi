@@ -23,7 +23,7 @@ nedeni ablasyon: hangi katmanın A-B farkını gürültüye göre artırdığı 
 | `cpu` | `/proc/cpuinfo` üzerine Exynos 2100 görünümlü dosya (`mount --bind`), geri okunarak doğrulanır | adb |
 | `gpu` | `glGetString` -> `Mali-G78 / ARM` | Frida ajanı |
 | `kimlik` | `Build.SUPPORTED_ABIS` (arm64), seri no, `ID/DISPLAY/RADIO`, sensör adı ve üreticisi (gerçek yonga adları), `adb_enabled` ve `development_settings_enabled` = 0 | Frida ajanı |
-| `kullanici` | 24 kişilik rehber, 30 arama, 36 SMS, 8 takvim olayı, 12 galeri fotoğrafı (sabit tohumlu, her koşuda aynı "kişi") | adb (`persona.py`) |
+| `kullanici` | 36 SMS ve 8 takvim olayı (sabit tohumlu, her koşuda aynı "kişi"). Rehber, arama kaydı ve fotoğraflar v1 snapshot'ında zaten vardır | adb (`persona.py`) |
 | `uygulama` | `data/persona_apps/*.apk` içindeki yaygın uygulamalar (en çok 8) kurulur | adb |
 
 v1'den beri B ajanı zaten model, üretici, `Build.FINGERPRINT`, `ro.kernel.qemu`, operatör ve
@@ -46,9 +46,8 @@ yazılır ve o koşu "kimlik/gpu açık" sayılmaz.
 ### Ortam parmak izi
 
 Her B koşusunun notlarına yazılır: `katmanlar=...`, `cpuinfo_maske`, `sensor_tohum`, `sensor_komut`,
-`sensor_hata`, `ajan_katmanlari`, `persona=p1.0`, `kullanici_onceki=` (yüklemeden önceki sayımlar; temiz
-snapshot'ta hepsi 0 olmalı, değilse snapshot geri yüklenmemiştir), `kullanici_kisi=24/24` (bulunan/beklenen;
-arama, sms, olay, foto için de), `sms_kaynak=konsol:N` (yedek yol kullanıldıysa), `persona_uygulama=n/m`.
+`sensor_hata`, `ajan_katmanlari`, `persona=p1.1`, `kullanici_onceki=` (yüklemeden önceki sayımlar; v1 snapshot'ında kisi:25, arama:30,
+foto:12, sms:0, olay:0 beklenir), `kullanici_sms=36/36` ve `kullanici_olay=8/8` (bulunan/beklenen), `sms_kaynak=konsol:N` (yedek yol kullanıldıysa), `persona_uygulama=n/m`.
 
 Varsayılan kapalıdır; v1 davranışı ve çalışan koşular bozulmaz.
 
@@ -73,12 +72,18 @@ Varsayılan kapalıdır; v1 davranışı ve çalışan koşular bozulmaz.
   - *İnsan benzeri dokunma:* Monkey rastgele dokunur; bunu değiştirmek iki ortamda eşit olmayan
     gürültü getirir ve ayrı bir çalışma gerektirir.
   - Bluetooth listesi, kamera donanımı, hızlandırıcı bu sürümde yok.
-- **İlk cihaz denemesinden çıkan düzeltmeler:** (1) Sayım komutu, boş sağlayıcının "No result found." satırını
-  da saydığı için SMS 0 yerine 1 görünüyordu; artık yalnızca `Row:` satırları sayılır. (2) SMS sağlayıcısı
-  `content insert`'ü reddetti; yedek olarak emülatör konsolundan gelen SMS kullanılır (yalnızca gelen,
-  şu anki saatli). (3) Betik her çalıştığında önce eski sahte veriyi siler (tekrar çalıştırılabilir) ve
-  rehber kimliklerini varsaymaz, cihazdan okur. (4) Fotoğraf adları önbellek varlığına bağlıydı; artık
-  her fotoğraf kendi tohumundan üretilir.
+- **İlk cihaz denemesinden çıkan bulgular:**
+  1. v1'in `temiz_B` snapshot'ı (`yonetici._kullanici_izleri`) zaten 25 kişilik rehber, 30 arama kaydı ve
+     12 fotoğraf içerir (`kullanici_onceki=kisi:25,arama:30,foto:12`). İlk sürüm bunların üstüne yenisini
+     ekleyip sayıları ikiye katlıyordu; bu yüzden katman artık yalnızca SMS ve takvimi ekler.
+  2. v1'in SMS komutu hiç çalışmamıştır (`sms:0`): Android SMS sağlayıcısı `content insert`'ü reddeder.
+     v1 verisinde B'de SMS yoktur. v2'de yedek yol, emülatör konsolundan gelen SMS'tir (yalnızca gelen,
+     şu anki saatli; `sms_kaynak=konsol:N`).
+  3. Sayım komutu boş sağlayıcının "No result found." satırını da sayıyordu; artık yalnızca `Row:` sayılır.
+  4. **Karıştırıcı etken:** rehber, arama ve fotoğraflar `temiz_B`'ye gömülü olduğundan v1'de B'de vardı,
+     `temiz_A`'da yoktu. Yani v1'deki A-B farkının bir kısmı bu verilerden gelir ve v2'de katman kapatılsa
+     bile B'de açık kalır. Ayrıştırmak için `temiz_B`'nin bu verisiz yeniden kurulması gerekir (M3'te
+     ablasyon için ayrıca ele alınacak).
 - **Doğrulanamayan noktalar (cihazda `emu-test` ile görülür):** `content insert` komutlarının
   SMS, arama kaydı ve takvim sağlayıcılarında kök kullanıcıyla çalışması Android sürümüne bağlıdır.
   Her adım sonucu sayar (`kullanici_sms=36/36`); eksik kalan bir adım notlarda görünür, koşu çökmez.

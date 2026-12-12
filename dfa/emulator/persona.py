@@ -1,16 +1,17 @@
-"""Ortam B için sahte kullanıcı verisi: rehber, arama kaydı, SMS, takvim, fotoğraf (katman `kullanici`)
+"""Ortam B için v1'in eksik bıraktığı sahte kullanıcı verisi: SMS ve takvim (katman `kullanici`),
 ve yaygın uygulamalar (katman `uygulama`).
 
-Neden? Zararlılar telefonun "kullanılıyor mu" olduğunu bakarak anlar: boş rehber, hiç SMS yok,
-galeri boş ve yaygın uygulamalar kurulu değil ise analiz ortamı olduğundan şüphelenir.
+v1'in `temiz_B` snapshot'ı (`yonetici._kullanici_izleri`) zaten 25 kişilik rehber, 30 arama kaydı ve
+12 galeri fotoğrafı içerir; bunlar bu katmanın DIŞINDADIR ve her B koşusunda zaten vardır. Aynı
+snapshot'a eklenen SMS komutu ise çalışmamıştır (`kullanici_onceki` notunda `sms:0` görülür: Android
+SMS sağlayıcısı `content insert`'ü reddeder). Bu katman yalnızca eksikleri tamamlar:
 
-Veri deterministiktir (sabit tohum): her koşuda B'deki "kişi" aynıdır. Böylece B'de görülen farklar
-rastgelelikten değil, ortamdan gelir (ablasyon temiz kalır). Telefon numaraları gerçek kişilere ait
-değildir; operatör aralığında olmayan 555 serisidir.
+  * 36 SMS (sağlayıcı reddederse emülatör konsolundan gelen SMS ile yedeklenir),
+  * 8 takvim olayı.
 
-Uygulama tarafı (`adb`): komutlar tek bir betikte toplanıp cihazda bir kez çalıştırılır, çünkü her
-komut için ayrı adb çağrısı koşu başına dakikalar tutardı. Her adım sonucunu sayarak doğrular ve
-`notlar` listesine yazar; başarısız adım koşuyu çökertmez.
+Veri deterministiktir (sabit tohum): her koşuda B'deki "kişi" aynıdır. Numaralar gerçek kişilere ait
+değildir (555 serisi). Komutlar tek bir betikte toplanıp cihazda bir kez çalıştırılır; her adım sonucu
+sayılarak doğrulanır ve `notlar` listesine yazılır. Başarısız adım koşuyu çökertmez.
 """
 
 from __future__ import annotations
@@ -30,36 +31,10 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 PERSONA_SEED = 2026
-PERSONA_VERSION = "p1.0"
+PERSONA_VERSION = "p1.1"
 REMOTE_SCRIPT = "/data/local/tmp/dfa_persona.sh"
 REMOTE_PHOTO_DIR = "/sdcard/DCIM/Camera"
 
-_ADLAR = (
-    "Ahmet Yılmaz",
-    "Ayşe Demir",
-    "Mehmet Kaya",
-    "Fatma Şahin",
-    "Mustafa Çelik",
-    "Zeynep Arslan",
-    "Emre Doğan",
-    "Elif Yıldız",
-    "Burak Aydın",
-    "Selin Öztürk",
-    "Can Kılıç",
-    "Derya Aksoy",
-    "Oğuz Polat",
-    "Merve Koç",
-    "Kerem Taş",
-    "Gizem Erdem",
-    "Barış Güneş",
-    "Ece Acar",
-    "Onur Bulut",
-    "Büşra Çakır",
-    "Tolga Özdemir",
-    "Hande Kurt",
-    "Murat Karaca",
-    "Seda Yalçın",
-)
 _SMS_GELEN = (
     "Dogrulama kodunuz: {kod}. Kimseyle paylasmayiniz.",
     "Yarin saat 15:00'te gorusuyoruz, musait misin?",
@@ -78,20 +53,6 @@ _OLAYLAR = ("Diş randevusu", "Toplantı", "Ahmet'in doğum günü", "Spor salon
 
 
 @dataclass(frozen=True)
-class Contact:
-    name: str
-    number: str
-
-
-@dataclass(frozen=True)
-class CallRecord:
-    number: str
-    call_type: int  # 1=gelen, 2=giden, 3=cevapsız
-    seconds_ago: int
-    duration_s: int
-
-
-@dataclass(frozen=True)
 class SmsRecord:
     number: str
     body: str
@@ -107,41 +68,29 @@ class EventRecord:
 
 @dataclass(frozen=True)
 class Persona:
-    contacts: tuple[Contact, ...]
-    calls: tuple[CallRecord, ...]
     sms: tuple[SmsRecord, ...]
     events: tuple[EventRecord, ...]
-    photo_count: int
 
 
 def generate_persona(seed: int = PERSONA_SEED) -> Persona:
-    """Sabit tohumla her seferinde aynı "kullanıcıyı" üretir."""
+    """Sabit tohumla her seferinde aynı SMS ve takvim içeriğini üretir."""
     rng = random.Random(seed)  # noqa: S311 - deterministik veri (güvenlik amaçlı değil)
-    contacts = tuple(Contact(ad, f"+90555{rng.randint(1000000, 9999999)}") for ad in _ADLAR)
+    numaralar = [f"+90555{rng.randint(1000000, 9999999)}" for _ in range(24)]
     gun = 86400
-    calls = tuple(
-        CallRecord(
-            number=rng.choice(contacts).number,
-            call_type=rng.choice((1, 1, 2, 2, 3)),
-            seconds_ago=rng.randint(1 * gun, 28 * gun),
-            duration_s=rng.randint(8, 540),
-        )
-        for _ in range(30)
-    )
-    sms: list[SmsRecord] = []
+    sms = []
     for _ in range(36):
         gelen = rng.random() < 0.65
         sablon = rng.choice(_SMS_GELEN if gelen else _SMS_GIDEN)
         sms.append(
             SmsRecord(
-                number=rng.choice(contacts).number,
+                number=rng.choice(numaralar),
                 body=sablon.format(kod=rng.randint(100000, 999999)),
                 incoming=gelen,
                 seconds_ago=rng.randint(1 * gun, 40 * gun),
             )
         )
     events = tuple(EventRecord(rng.choice(_OLAYLAR), rng.randint(-10 * gun, 20 * gun)) for _ in range(8))
-    return Persona(contacts, calls, tuple(sms), events, photo_count=12)
+    return Persona(tuple(sms), events)
 
 
 def _kacis(metin: str) -> str:
@@ -154,43 +103,19 @@ _SON_ID = "content query --uri {uri} --projection _id --sort '_id DESC' | head -
 
 
 def build_shell_script(p: Persona, simdi_ms: int) -> str:
-    """Önce eski sahte veriyi siler, sonra rehber + arama kaydı + SMS + takvimi tek seferde ekler.
+    """Önce bu katmanın eklediği eski veriyi (SMS, takvim) siler, sonra yenisini tek seferde ekler.
 
-    Silme neden var? Koşu temiz snapshot'tan başlamalı; ama bir gün snapshot yüklenmezse (ya da
-    bir önceki betik yarım kaldıysa) veri ikiye katlanırdı. Betik bu yüzden "tekrar çalıştırılabilir"dir.
-    Rehberde kimlikler 1..N diye varsayılmaz: her kişi eklenince son kimlik cihazdan okunur, çünkü
-    silinen kayıtların kimlikleri yeniden kullanılmaz.
+    Silme neden var? Betik tekrar çalıştırılabilir olmalı (yarım kalan bir önceki koşu veriyi ikiye
+    katlamasın). Rehber, arama kaydı ve fotoğraflara DOKUNULMAZ: onlar v1 snapshot'ının parçasıdır.
+    Takvim kimliği varsayılmaz, cihazdan okunur.
     """
     ins = "content insert --uri"
     s: list[str] = ["#!/system/bin/sh"]
     s += [
-        f"content delete --uri 'content://com.android.contacts/raw_contacts{_SA}'",
-        "content delete --uri content://call_log/calls",
         "content delete --uri content://sms",
         f"content delete --uri 'content://com.android.calendar/events{_SA}'",
         f"content delete --uri 'content://com.android.calendar/calendars{_SA}'",
-        "content delete --uri content://media/external/images/media",
-        f"rm -f {REMOTE_PHOTO_DIR}/*",
     ]
-    for k in p.contacts:
-        s.append(
-            f"{ins} content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:"
-        )
-        s.append("rid=$(" + _SON_ID.format(uri="content://com.android.contacts/raw_contacts") + ")")
-        s.append(
-            f"{ins} content://com.android.contacts/data --bind raw_contact_id:i:$rid "
-            f"--bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'{_kacis(k.name)}'"
-        )
-        s.append(
-            f"{ins} content://com.android.contacts/data --bind raw_contact_id:i:$rid "
-            f"--bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'{k.number}' --bind data2:i:2"
-        )
-    for c in p.calls:
-        tarih = simdi_ms - c.seconds_ago * 1000
-        s.append(
-            f"{ins} content://call_log/calls --bind number:s:'{c.number}' --bind type:i:{c.call_type} "
-            f"--bind date:l:{tarih} --bind duration:i:{0 if c.call_type == 3 else c.duration_s} --bind new:i:0"
-        )
     for m in p.sms:
         tarih = simdi_ms - m.seconds_ago * 1000
         s.append(
@@ -214,47 +139,6 @@ def build_shell_script(p: Persona, simdi_ms: int) -> str:
             "--bind eventTimezone:s:Europe/Istanbul"
         )
     return "\n".join(s) + "\n"
-
-
-def make_photos(hedef: Path, adet: int, seed: int = PERSONA_SEED) -> list[Path]:
-    """Gerçek fotoğrafa benzeyen (renk geçişi + bulanık lekeler + gürültü) JPEG'ler üretir.
-
-    Her fotoğraf kendi tohumundan üretilir (`seed`, sıra numarası): dosya adları ve baytlar, önbellekte
-    dosya var olsun olmasın aynıdır. (İlk sürümde tek ortak üreteç kullanılıyordu; önbellekteki dosya
-    atlanınca üreteç ilerlemiyor, sonraki adlar kayıyordu.)
-    """
-    from PIL import Image, ImageDraw, ImageFilter  # geç içe aktarma: yalnızca bu katmanda gerekir
-
-    hedef.mkdir(parents=True, exist_ok=True)
-    yollar: list[Path] = []
-    for i in range(adet):
-        rng = random.Random(f"{seed}:{i}")  # noqa: S311 - deterministik veri (güvenlik amaçlı değil)
-        ad = hedef / (
-            f"IMG_2024{rng.randint(1, 12):02d}{rng.randint(1, 28):02d}_"
-            f"{rng.randint(8, 21):02d}{rng.randint(0, 59):02d}{i:02d}.jpg"  # sıra no: ad çakışmaz
-        )
-        yollar.append(ad)
-        if ad.exists():
-            continue
-        w, h = 1600, 1200
-        ust = tuple(rng.randint(40, 230) for _ in range(3))
-        alt = tuple(rng.randint(20, 200) for _ in range(3))
-        im = Image.new("RGB", (w, h))
-        d = ImageDraw.Draw(im)
-        for y in range(h):
-            t = y / h
-            d.line(
-                [(0, y), (w, y)], fill=tuple(int(u * (1 - t) + a * t) for u, a in zip(ust, alt, strict=True))
-            )
-        for _ in range(rng.randint(6, 14)):
-            x, y, r = rng.randint(0, w), rng.randint(0, h), rng.randint(60, 280)
-            d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(rng.randint(10, 250) for _ in range(3)))
-        im = im.filter(ImageFilter.GaussianBlur(radius=rng.randint(6, 22)))
-        # Gürültü kendi rastgele üreteciyle yapılır (Pillow'un effect_noise'u tohumlanamaz -> baytlar değişirdi)
-        gurultu = Image.frombytes("L", (w, h), rng.randbytes(w * h)).convert("RGB")
-        im = Image.blend(im, gurultu, 0.07)
-        im.save(ad, "JPEG", quality=88)
-    return yollar
 
 
 def _say(adb: Adb, uri: str) -> int:
@@ -298,11 +182,23 @@ def _sms_konsoldan(port: int, p: Persona, en_cok: int = 24) -> int:
     return gonderilen
 
 
-def apply_user_data(adb: Adb, tmp_dir: Path, port: int | None = None, p: Persona | None = None) -> list[str]:
-    """Rehberi, arama kaydını, SMS'i, takvimi ve fotoğrafları cihaza yükler; sayımları döndürür.
+def _sms_bekle(adb: Adb, beklenen: int, en_cok_sn: int = 20) -> int:
+    """Konsoldan gelen SMS'ler sağlayıcıya birkaç saniye içinde yazılır; sayı oturana kadar bekler."""
+    son = _say(adb, "content://sms")
+    for _ in range(en_cok_sn):
+        if son >= beklenen:
+            break
+        time.sleep(1)
+        son = _say(adb, "content://sms")
+    return son
 
-    Notlar: `kullanici_onceki=` yüklemeden ÖNCEKİ sayımlar (temiz snapshot'ta hepsi 0 olmalı; değilse
-    snapshot geri yüklenmemiş demektir), sonra her alan için `bulunan/beklenen`.
+
+def apply_user_data(adb: Adb, tmp_dir: Path, port: int | None = None, p: Persona | None = None) -> list[str]:
+    """SMS ve takvimi cihaza yükler; sayımları notlar olarak döndürür.
+
+    `kullanici_onceki=`: yüklemeden ÖNCEKİ sayımlar. v1 snapshot'ında kisi:25, arama:30, foto:12 beklenir
+    (v1'in kendi sahte verisi); sms:0 ve olay:0 olmalıdır. Başka bir şey görülürse snapshot beklenenden
+    farklıdır ve koşu buna göre yorumlanmalıdır.
     """
     p = p or generate_persona()
     simdi_ms = int(time.time() * 1000)
@@ -316,26 +212,15 @@ def apply_user_data(adb: Adb, tmp_dir: Path, port: int | None = None, p: Persona
     betik.write_text(build_shell_script(p, simdi_ms), encoding="utf-8", newline="\n")
     adb.push(betik, REMOTE_SCRIPT)
     adb.kabuk(f"sh {REMOTE_SCRIPT}", zaman_asimi=240)
-    fotolar = make_photos(tmp_dir / "photos", p.photo_count)
-    adb.kabuk(f"mkdir -p {REMOTE_PHOTO_DIR}")
-    for f in fotolar:
-        adb.push(f, f"{REMOTE_PHOTO_DIR}/{f.name}")
-        adb.kabuk(
-            f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{REMOTE_PHOTO_DIR}/{f.name}"
-        )
+    sms_beklenen = len(p.sms)
+    if _say(adb, "content://sms") < sms_beklenen and port is not None:
+        gonderilen = _sms_konsoldan(port, p)
+        notlar.append(f"sms_kaynak=konsol:{gonderilen}")
+        sms_beklenen = gonderilen
+        _sms_bekle(adb, sms_beklenen)
     simdi = _durumu_say(adb)
-    if simdi["sms"] < len(p.sms) and port is not None:
-        notlar.append(f"sms_kaynak=konsol:{_sms_konsoldan(port, p)}")
-        time.sleep(1)
-        simdi = _durumu_say(adb)
-    beklenen = {
-        "kisi": len(p.contacts),
-        "arama": len(p.calls),
-        "sms": len(p.sms),
-        "olay": len(p.events),
-        "foto": len(fotolar),
-    }
-    notlar += [f"kullanici_{ad}={simdi[ad]}/{beklenen[ad]}" for ad in beklenen]
+    notlar.append(f"kullanici_sms={simdi['sms']}/{sms_beklenen}")
+    notlar.append(f"kullanici_olay={simdi['olay']}/{len(p.events)}")
     return notlar
 
 
