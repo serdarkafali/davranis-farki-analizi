@@ -246,7 +246,7 @@ def kosu_yap(
             cpu_ok = apply_cpu_mask(adb)  # x86 cpuinfo yerine Exynos görünümü
         if USER_DATA in katman:
             try:
-                cihaz_notlari += apply_user_data(adb, ay.data_dir / "tmp" / "persona")
+                cihaz_notlari += apply_user_data(adb, ay.data_dir / "tmp" / "persona", emu.port)
             except Exception as e:  # sahte veri yüklenemezse koşu çökmesin; notlara yazılır
                 cihaz_notlari.append(f"kullanici_hata={type(e).__name__}: {e}"[:200])
         if APPS in katman:

@@ -56,11 +56,11 @@ class TestPersona:
         p = generate_persona()
         s = build_shell_script(p, simdi_ms=1_700_000_000_000)
         assert s.startswith("#!/system/bin/sh")
-        assert s.count("content://com.android.contacts/raw_contacts") == len(p.contacts)
+        assert s.count("insert --uri content://com.android.contacts/raw_contacts") == len(p.contacts)
         assert s.count("vnd.android.cursor.item/phone_v2") == len(p.contacts)
-        assert s.count("content://call_log/calls") == len(p.calls)
+        assert s.count("insert --uri content://call_log/calls") == len(p.calls)
         assert s.count("content insert --uri content://sms") == len(p.sms)
-        assert s.count("content://com.android.calendar/events") == len(p.events)
+        assert s.count("insert --uri content://com.android.calendar/events") == len(p.events)
 
     def test_single_quote_is_escaped_for_the_shell(self):
         # "Ahmet'in doğum günü" gibi başlıklar tek tırnaklı kabuk argümanını bozmamalı
@@ -129,3 +129,30 @@ class TestFingerprintNotes:
     def test_cpu_note_only_when_layer_is_on(self):
         n = fingerprint_notes(frozenset({"gpu"}), False, None, "ab" * 32, ["gpu"], ["gpu"])
         assert not any(x.startswith("cpuinfo_maske") for x in n)
+
+
+class TestIdempotentScript:
+    def test_wipes_old_data_before_inserting(self):
+        s = build_shell_script(generate_persona(), 1_700_000_000_000)
+        ilk_ekleme = s.index("content insert")
+        for silme in (
+            "raw_contacts?caller_is_syncadapter",
+            "content delete --uri content://call_log/calls",
+            "content delete --uri content://sms",
+            "rm -f /sdcard/DCIM/Camera/*",
+        ):
+            assert 0 <= s.index(silme) < ilk_ekleme
+
+    def test_contact_ids_are_read_from_the_device_not_assumed(self):
+        s = build_shell_script(generate_persona(), 1_700_000_000_000)
+        assert "raw_contact_id:i:$rid" in s and "raw_contact_id:i:1 " not in s
+        assert "calendar_id:i:$cal" in s
+
+
+def test_photo_names_do_not_depend_on_cache(tmp_path):
+    """Hata: önbellekte dosya varken adlar kayıyordu; cihaza ikinci sette farklı adlı 12 dosya daha gidiyordu."""
+    ilk = make_photos(tmp_path, 4)
+    ikinci = make_photos(tmp_path, 4)  # aynı klasör -> hepsi önbellekten
+    assert [f.name for f in ilk] == [f.name for f in ikinci]
+    assert len({f.name for f in ilk}) == 4
+    assert len(list(tmp_path.glob("*.jpg"))) == 4

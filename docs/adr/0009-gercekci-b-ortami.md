@@ -46,8 +46,9 @@ yazılır ve o koşu "kimlik/gpu açık" sayılmaz.
 ### Ortam parmak izi
 
 Her B koşusunun notlarına yazılır: `katmanlar=...`, `cpuinfo_maske`, `sensor_tohum`, `sensor_komut`,
-`sensor_hata`, `ajan_katmanlari`, `persona=p1.0`, `kullanici_kisi=24/24` (bulunan/beklenen; arama,
-sms, olay, foto için de), `persona_uygulama=n/m`.
+`sensor_hata`, `ajan_katmanlari`, `persona=p1.0`, `kullanici_onceki=` (yüklemeden önceki sayımlar; temiz
+snapshot'ta hepsi 0 olmalı, değilse snapshot geri yüklenmemiştir), `kullanici_kisi=24/24` (bulunan/beklenen;
+arama, sms, olay, foto için de), `sms_kaynak=konsol:N` (yedek yol kullanıldıysa), `persona_uygulama=n/m`.
 
 Varsayılan kapalıdır; v1 davranışı ve çalışan koşular bozulmaz.
 
@@ -72,6 +73,12 @@ Varsayılan kapalıdır; v1 davranışı ve çalışan koşular bozulmaz.
   - *İnsan benzeri dokunma:* Monkey rastgele dokunur; bunu değiştirmek iki ortamda eşit olmayan
     gürültü getirir ve ayrı bir çalışma gerektirir.
   - Bluetooth listesi, kamera donanımı, hızlandırıcı bu sürümde yok.
+- **İlk cihaz denemesinden çıkan düzeltmeler:** (1) Sayım komutu, boş sağlayıcının "No result found." satırını
+  da saydığı için SMS 0 yerine 1 görünüyordu; artık yalnızca `Row:` satırları sayılır. (2) SMS sağlayıcısı
+  `content insert`'ü reddetti; yedek olarak emülatör konsolundan gelen SMS kullanılır (yalnızca gelen,
+  şu anki saatli). (3) Betik her çalıştığında önce eski sahte veriyi siler (tekrar çalıştırılabilir) ve
+  rehber kimliklerini varsaymaz, cihazdan okur. (4) Fotoğraf adları önbellek varlığına bağlıydı; artık
+  her fotoğraf kendi tohumundan üretilir.
 - **Doğrulanamayan noktalar (cihazda `emu-test` ile görülür):** `content insert` komutlarının
   SMS, arama kaydı ve takvim sağlayıcılarında kök kullanıcıyla çalışması Android sürümüne bağlıdır.
   Her adım sonucu sayar (`kullanici_sms=36/36`); eksik kalan bir adım notlarda görünür, koşu çökmez.
