@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 
@@ -18,7 +19,7 @@ def motor():
 
 
 @contextmanager
-def oturum() -> Session:
+def oturum() -> Iterator[Session]:
     s = sessionmaker(bind=motor(), expire_on_commit=False)()
     try:
         yield s

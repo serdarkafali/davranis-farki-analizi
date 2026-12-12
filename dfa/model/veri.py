@@ -122,10 +122,10 @@ def veri_kur(tekrar: int = 0, sure: int = 180, kesit: str | None = None, min_bel
     # çok nadir sütunları at (gürültü)
     belge = (X > 0).sum()
     X = X.loc[:, belge >= min_belge]
-    X = np.log1p(X.clip(lower=0))
+    X = pd.DataFrame(np.log1p(X.clip(lower=0)), index=X.index, columns=X.columns)
     X.index = pd.MultiIndex.from_arrays([df["sha256"], df["ortam"]])
-    A = X.xs("A", level=1)
-    B = X.xs("B", level=1)
+    A = pd.DataFrame(X.xs("A", level=1))
+    B = pd.DataFrame(X.xs("B", level=1))
     ortak = A.index.intersection(B.index)  # iki ortamda da başarılı olan APK'lar
     A, B = A.loc[ortak].sort_index(), B.loc[ortak].sort_index()
     meta = (

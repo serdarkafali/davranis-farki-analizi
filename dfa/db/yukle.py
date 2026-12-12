@@ -48,7 +48,9 @@ def manifesti_yukle() -> tuple[int, int]:
         for s in satirlar:
             grup = hashlib.sha1(bb.bul("sha:" + s.sha256).encode(), usedforsecurity=False).hexdigest()[:16]
             if s.sha256 in mevcut:
-                ses.get(Apk, s.sha256).grup_id = grup
+                kayit = ses.get(Apk, s.sha256)
+                if kayit is not None:
+                    kayit.grup_id = grup
                 continue
             ses.add(
                 Apk(

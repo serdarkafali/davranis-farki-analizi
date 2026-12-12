@@ -15,6 +15,7 @@ import csv
 import threading
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
+from typing import Any
 
 
 @dataclass
@@ -89,7 +90,8 @@ class Manifest:
 
 def _satirdan(r: dict[str, str]) -> ManifestSatiri:
     tamsayi = {"boyut", "min_sdk", "target_sdk", "izin_sayisi", "internet_izni", "uyumlu"}
-    return ManifestSatiri(**{k: (int(v or 0) if k in tamsayi else v) for k, v in r.items() if k in ALANLAR})
+    alanlar: dict[str, Any] = {k: (int(v or 0) if k in tamsayi else v) for k, v in r.items() if k in ALANLAR}
+    return ManifestSatiri(**alanlar)
 
 
 class BasarisizKaydi:

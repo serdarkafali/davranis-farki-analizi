@@ -136,7 +136,7 @@ _GECICI = (
 
 def _frida_isit(emu: Emulator, adb, deneme: int = 4):
     """Bariyerden ÖNCE Frida bağlantısını tazeler ve doğrular (spawn anında sürpriz çıkmasın)."""
-    son = None
+    son: Exception | None = None
     for i in range(deneme):
         try:
             cihaz = frida.get_device(emu.seri, timeout=15)
@@ -149,6 +149,8 @@ def _frida_isit(emu: Emulator, adb, deneme: int = 4):
                 adb.kabuk("pkill -9 frida-server", zaman_asimi=15)
                 time.sleep(1)
             frida_baslat(adb)
+    if son is None:
+        raise ValueError("deneme en az 1 olmalı")
     raise son
 
 

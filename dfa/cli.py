@@ -163,11 +163,12 @@ def emu_test(
     try:
         t0 = time.time()
         sa, sb = cift_analiz(a, b, apk, apk_hazirla(apk, gecici), sure=sure, tekrar=99)
-        for s in (sa, sb):
+        for sonuc in (sa, sb):
             konsol.print(
-                f"Ortam {s.ortam}: durum={s.durum} frida_olay={s.olay_sayisi} strace_satir={s.strace_satir} "
-                f"uygulama_oldu_sn={s.pid_olu_sn} cpu={s.cpu_ort:.0f}% ram={s.ram_maks_mb:.0f}MB "
-                f"hata={s.hata or '-'} notlar={s.notlar}"
+                f"Ortam {sonuc.ortam}: durum={sonuc.durum} frida_olay={sonuc.olay_sayisi} "
+                f"strace_satir={sonuc.strace_satir} uygulama_oldu_sn={sonuc.pid_olu_sn} "
+                f"cpu={sonuc.cpu_ort:.0f}% ram={sonuc.ram_maks_mb:.0f}MB "
+                f"hata={sonuc.hata or '-'} notlar={sonuc.notlar}"
             )
         konsol.print(f"Toplam süre: {time.time() - t0:.0f} sn. Kayıtlar: {sa.ham_dizin}")
     finally:
@@ -355,6 +356,8 @@ def _deney_kosusu(apk_sayisi: int, tekrar_sayisi: int, sure: int | None):
         for sha in shalar:
             with oturum() as s:
                 apk = s.get(Apk, sha)
+            if apk is None:
+                continue
             yol = apk_hazirla(apk, gecici)
             for t in range(1, tekrar_sayisi + 1):
                 sa, sb = cift_analiz(a, b, apk, yol, sure=sure, tekrar=t if sure is None else 0)

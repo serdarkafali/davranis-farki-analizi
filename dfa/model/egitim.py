@@ -175,7 +175,7 @@ def _karisiklik_ciz(km: np.ndarray, etiketler: list[str], baslik: str, yol) -> N
             ax.text(
                 j,
                 i,
-                int(km[i, j]),
+                str(int(km[i, j])),
                 ha="center",
                 va="center",
                 color="white" if km[i, j] > km.max() / 2 else "black",
