@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stil-ve-tip:
+    name: Stil, güvenlik ve tip denetimi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Bağımlılıkları kur
+        run: uv sync --frozen --group dev
+      - name: ruff (lint + güvenlik)
+        run: uv run ruff check .
+      - name: ruff (biçim)
+        run: uv run ruff format --check .
+      - name: mypy
+        run: uv run mypy
+
+  test:
+    name: Birim testleri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Bağımlılıkları kur
+        run: uv sync --frozen --group dev
+      - name: pytest
+        run: uv run pytest --cov --cov-report=term-missing -m "not integration"
+
+  docker:
+    name: Docker imajları derleniyor mu?
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sahte ağ imajı
+        run: docker build -t dfa-sahte-ag docker/sahte_ag
+      - name: Panel imajı
+        run: docker build -t dfa-panel docker/panel
