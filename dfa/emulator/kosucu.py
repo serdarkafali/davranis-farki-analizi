@@ -27,6 +27,8 @@ import frida
 
 from ..config import ayarlar
 from .adb import AdbHatasi
+from .layers import AGENT_LAYERS, APPS, CPU, SENSOR, USER_DATA
+from .persona import apply_user_data, install_persona_apps
 from .realism import apply_cpu_mask, fingerprint_notes, start_sensors
 from .sensors import SensorDriver
 from .yonetici import UZAK_DIZIN, Emulator, frida_baslat, strace_yolu
@@ -222,6 +224,9 @@ def kosu_yap(
     dur = threading.Event()
     cpu_ok = False
     sensor_surucu: SensorDriver | None = None
+    katman = ay.b_katmanlar if ortam == "B" else frozenset()  # v2: yalnızca B'de açılır
+    cihaz_notlari: list[str] = []
+    ajan_katmanlari: list[list[str] | None] = []
 
     def bariyer_bekle():
         if bariyer is not None:
@@ -237,8 +242,15 @@ def kosu_yap(
         adb.root()
         _saati_esitle(adb)  # snapshot misafir saatini dondurur; host saatine eşitle
         frida_baslat(adb)
-        if ay.b_gercekci and ortam == "B":
-            cpu_ok = apply_cpu_mask(adb)  # v2: x86 cpuinfo yerine Exynos görünümü
+        if CPU in katman:
+            cpu_ok = apply_cpu_mask(adb)  # x86 cpuinfo yerine Exynos görünümü
+        if USER_DATA in katman:
+            try:
+                cihaz_notlari += apply_user_data(adb, ay.data_dir / "tmp" / "persona")
+            except Exception as e:  # sahte veri yüklenemezse koşu çökmesin; notlara yazılır
+                cihaz_notlari.append(f"kullanici_hata={type(e).__name__}: {e}"[:200])
+        if APPS in katman:
+            cihaz_notlari += install_persona_apps(adb, ay.persona_uygulama_dir)
 
         # 2) kurulum
         ok, mesaj = adb.kur(apk_yolu)
@@ -265,6 +277,7 @@ def kosu_yap(
                 if y.get("t") == "olay":
                     olaylar.extend(y["olaylar"])
                 elif y.get("t") == "hazir":
+                    ajan_katmanlari.append(y.get("katmanlar"))
                     hazir.set()
             elif m.get("type") == "error":
                 olaylar.append({"k": "hata", "a": "ajan", "d": str(m.get("description"))[:200], "z": 0})
@@ -272,11 +285,13 @@ def kosu_yap(
         script = oturum.create_script(ajan)
         script.on("message", mesaj_al)
         script.load()
+        if ortam == "B":  # B ajanı hangi katmanları kuracağını bu mesajdan öğrenir
+            script.post({"type": "ayar", "katmanlar": sorted(katman & AGENT_LAYERS)})
         if not hazir.wait(6):
             sonuc.notlar.append("ajan 'hazir' mesajı 6 sn'de gelmedi")
         cihaz.resume(pid)
         sonuc.baslangic = time.time()
-        if ay.b_gercekci and ortam == "B":  # v2: konum rotası, ivmeölçer titreşimi, azalan pil
+        if SENSOR in katman:  # konum rotası, ivmeölçer titreşimi, azalan pil
             sensor_surucu = start_sensors(adb, emu.port, sha256, sure)
         # strace, uygulama devam ettirildikten HEMEN SONRA bağlanır. Askıdaki (Frida spawn) sürece
         # ptrace ile bağlanmak uygulamayı kilitliyor ve Android onu ~10 sn sonra öldürüyordu.
@@ -318,8 +333,12 @@ def kosu_yap(
         if sensor_surucu is not None:
             sensor_surucu.stop()
             sensor_surucu.join(timeout=5)
-        if ay.b_gercekci and ortam == "B":
-            sonuc.notlar.extend(fingerprint_notes(cpu_ok, sensor_surucu, sha256))
+        if ortam == "B" and katman:
+            beklenen = sorted(katman & AGENT_LAYERS)
+            bildirilen = ajan_katmanlari[0] if ajan_katmanlari else None
+            sonuc.notlar.extend(
+                fingerprint_notes(katman, cpu_ok, sensor_surucu, sha256, beklenen, bildirilen) + cihaz_notlari
+            )
         for k in ("pkill -f com.android.commands.monkey", "pkill -INT strace"):
             with contextlib.suppress(AdbHatasi):
                 adb.kabuk(k, zaman_asimi=15)

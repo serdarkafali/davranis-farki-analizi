@@ -14,6 +14,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from .emulator.layers import parse_layers
+
 PROJE_KOKU = Path(__file__).resolve().parent.parent
 
 
@@ -57,7 +59,7 @@ class Ayarlar:
     monkey_throttle_ms: int
     parca: str  # "0/1" = hepsi; "1/3" = 3 makineden 2.'si (SHA tabanlı bölme)
     worker_adi: str
-    b_gercekci: bool  # v2: B ortamında gerçekçi sensör senaryosu ve CPU maskesi (varsayılan kapalı)
+    b_katmanlar: frozenset[str]  # v2: B ortamında açık gerçekçilik katmanları (boş = v1 davranışı)
 
     # Türetilen klasörler
     @property
@@ -96,6 +98,16 @@ class Ayarlar:
     @property
     def ajan_dir(self) -> Path:
         return PROJE_KOKU / "ajanlar"
+
+    @property
+    def b_gercekci(self) -> bool:
+        """En az bir gerçekçilik katmanı açık mı?"""
+        return bool(self.b_katmanlar)
+
+    @property
+    def persona_uygulama_dir(self) -> Path:
+        """Katman `uygulama`: B ortamına kurulacak yaygın uygulama APK'ları (WhatsApp, Chrome vb.)."""
+        return self.data_dir / "persona_apps"
 
     @property
     def adb(self) -> str:
@@ -139,7 +151,7 @@ def ayarlar() -> Ayarlar:
         monkey_throttle_ms=int(os.getenv("MONKEY_THROTTLE_MS", "300")),
         parca=os.getenv("PARCA", "0/1"),
         worker_adi=os.getenv("WORKER_ADI", socket.gethostname()),
-        b_gercekci=_bool(os.getenv("B_GERCEKCI"), False),
+        b_katmanlar=parse_layers(os.getenv("B_KATMANLAR"), _bool(os.getenv("B_GERCEKCI"), False)),
     )
     for klasor in (a.ham_zararli_dir, a.ham_iyi_dir, a.onbellek_dir, a.kosu_dir, a.pcap_dir, a.avd_home):
         klasor.mkdir(parents=True, exist_ok=True)

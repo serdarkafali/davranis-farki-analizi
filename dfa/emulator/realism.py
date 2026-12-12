@@ -3,7 +3,7 @@
 `kosucu.kosu_yap` bu modülü yalnızca B ortamında ve `.env` içinde `B_GERCEKCI=1` ise çağırır.
 Varsayılan kapalıdır; böylece v1 davranışı değişmez ve pilot koşuda açılıp denenir.
 
-Adımlar:
+Adımlar (hangi adımın çalışacağı `layers.py` ile seçilir):
   * `apply_cpu_mask`: `/proc/cpuinfo` dosyasını Exynos 2100 görünümlü metinle örter.
   * `start_sensors`: konum, ivmeölçer, jiroskop, manyetik alan, ışık ve pil senaryosunu başlatır.
 
@@ -62,12 +62,31 @@ def start_sensors(adb: Adb, port: int, sha256: str, duration_s: int) -> SensorDr
     return surucu
 
 
-def fingerprint_notes(cpu_mask_ok: bool, driver: SensorDriver | None, sha256: str) -> list[str]:
-    """Koşunun ham kaydına yazılacak notlar: hangi gerçekçilik adımı çalıştı?"""
-    notlar = [f"b_gercekci={SCENARIO_VERSION}", f"cpuinfo_maske={'ok' if cpu_mask_ok else 'basarisiz'}"]
+def fingerprint_notes(
+    katman: frozenset[str],
+    cpu_mask_ok: bool,
+    driver: SensorDriver | None,
+    sha256: str,
+    beklenen_ajan: list[str],
+    bildirilen_ajan: list[str] | None,
+) -> list[str]:
+    """Koşunun ham kaydına yazılacak notlar: hangi gerçekçilik katmanı gerçekten çalıştı?
+
+    `ajan_katmanlari`: ajanın kurduğunu bildirdiği katmanlar. Paket yeniden derlenmediyse bu liste
+    gelmez ya da beklenenden farklı olur; o koşu "kimlik/gpu açık" diye sayılmamalıdır.
+    """
+    notlar = [f"b_gercekci={SCENARIO_VERSION}", "katmanlar=" + "+".join(sorted(katman))]
+    if "cpu" in katman:
+        notlar.append(f"cpuinfo_maske={'ok' if cpu_mask_ok else 'basarisiz'}")
     if driver is not None:
         notlar.append(f"sensor_tohum={seed_from_sha256(sha256)}")
         notlar.append(f"sensor_komut={driver.sent}")
         if driver.error:
             notlar.append(f"sensor_hata={driver.error}")
+    if bildirilen_ajan is None:
+        notlar.append("ajan_katmanlari=bildirilmedi(paket-eski?)")
+    elif bildirilen_ajan != beklenen_ajan:
+        notlar.append(f"ajan_katmanlari_uyumsuz={bildirilen_ajan}!={beklenen_ajan}")
+    else:
+        notlar.append("ajan_katmanlari=" + "+".join(bildirilen_ajan))
     return notlar

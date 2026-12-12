@@ -31,6 +31,12 @@ const SAHTE_BUILD = {
   TAGS: "release-keys", TYPE: "user", BOOTLOADER: "G991BXXU3AUE1",
   FINGERPRINT: "samsung/o1sxeea/o1s:11/RP1A.200720.012/G991BXXU3AUE1:user/release-keys",
 };
+// Katman "kimlik": ek Build alanları
+const SAHTE_ABI = {
+  SUPPORTED_ABIS: ["arm64-v8a", "armeabi-v7a", "armeabi"], SUPPORTED_64_BIT_ABIS: ["arm64-v8a"],
+  SUPPORTED_32_BIT_ABIS: ["armeabi-v7a", "armeabi"], CPU_ABI: "arm64-v8a", CPU_ABI2: "",
+};
+const SAHTE_BUILD_EK = { SERIAL: "R5CR30ABCDE", ID: "RP1A.200720.012", DISPLAY: "RP1A.200720.012.G991BXXU3AUE1", RADIO: "G991BXXU3AUE1" };
 const SAHTE_PROP = {
   "ro.kernel.qemu": "", "ro.boot.qemu": "", "ro.kernel.android.qemud": "", "init.svc.qemud": "",
   "init.svc.qemu-props": "", "qemu.hw.mainkeys": "", "qemu.sf.lcd_density": "", "ro.boot.hardware": "exynos2100",
@@ -78,7 +84,7 @@ function izle(sinif, metot, adi, detay) {
 }
 
 // ---------------- Java tarafı -----------------------------------------------------------
-function javaKancalari(sahte) {
+function javaKancalari(sahte, katman) {
   // Telefon kimliği (+ B'de sahte değer)
   Object.keys(SAHTE_TEL).forEach((m) => {
     tumOverloadlar("android.telephony.TelephonyManager", m, function (o, args) {
@@ -153,23 +159,68 @@ function javaKancalari(sahte) {
     return o.apply(this, args);
   });
 
+  // v2 katmanları. KURAL: kanca iki ortamda da kurulur ve AYNI olayı kaydeder; yalnızca döndürülen
+  // değer B'de (ve ilgili katman açıkken) değişir. Aksi halde A ile B arasında araçtan doğan yapay
+  // bir fark oluşurdu (hocanın 1. maddesi: iki ortamda aynı araçlar).
+  const gpuSahte = sahte && katman.has("gpu");
+  ["android.opengl.GLES20", "android.opengl.GLES30", "android.opengl.GLES31", "android.opengl.GLES32"].forEach((sinif) => {
+    tumOverloadlar(sinif, "glGetString", function (o, args) {
+      const ad = args[0];
+      if (ad === 0x1F01) { kaydet("kontrol", "GL.renderer", sinif); if (gpuSahte) return "Mali-G78"; } // GL_RENDERER
+      if (ad === 0x1F00) { kaydet("kontrol", "GL.vendor", sinif); if (gpuSahte) return "ARM"; }        // GL_VENDOR
+      return o.apply(this, args);
+    });
+  });
+
+  const kimlikSahte = sahte && katman.has("kimlik");
+  // Sensör adı/üreticisi: emülatör "Goldfish ... / The Android Open Source Project" der, gerçek telefon yonga üreticisi.
+  const SENSOR_SAHTE = {
+    1: ["LSM6DSO Accelerometer", "STMicroelectronics"], 2: ["AK09918 Magnetometer", "AKM"],
+    4: ["LSM6DSO Gyroscope", "STMicroelectronics"], 5: ["TMD3725 Light Sensor", "AMS"],
+    6: ["LPS22HH Pressure Sensor", "STMicroelectronics"], 8: ["TMD3725 Proximity Sensor", "AMS"],
+  };
+  ["getName", "getVendor"].forEach((m, indeks) => {
+    tumOverloadlar("android.hardware.Sensor", m, function (o, args) {
+      kaydet("kontrol", `Sensor.${m}`);
+      if (kimlikSahte) {
+        const k = SENSOR_SAHTE[this.getType()];
+        if (k) return k[indeks];
+      }
+      return o.apply(this, args);
+    });
+  });
+  // Geliştirici ayarları: emülatörde USB hata ayıklama açık gelir; gerçek telefonlarda çoğunlukla kapalı.
+  const ADB_BAYRAKLARI = ["adb_enabled", "development_settings_enabled"];
+  tumOverloadlar("android.provider.Settings$Global", "getInt", function (o, args) {
+    const anahtar = String(args[1]);
+    if (ADB_BAYRAKLARI.includes(anahtar)) {
+      kaydet("kontrol", "Settings.Global.getInt", anahtar);
+      if (kimlikSahte) return 0;
+    }
+    return o.apply(this, args);
+  });
+  tumOverloadlar("android.os.Build", "getSerial", function (o, args) {
+    kaydet("api", "Build.getSerial");
+    if (kimlikSahte) return SAHTE_BUILD_EK.SERIAL;
+    return o.apply(this, args);
+  });
+
   // B: Build alanları (statik alanlar; uygulama kodu okumadan önce değiştirilir)
   if (sahte) {
     try {
       const Build = Java.use("android.os.Build");
       Object.keys(SAHTE_BUILD).forEach((f) => { try { Build[f].value = SAHTE_BUILD[f]; } catch (e) {} });
+      if (kimlikSahte) {
+        // CPU mimarisi: emülatör x86_64 bildirir; Galaxy S21 arm64'tür (ro.product.cpu.abilist ile tutarlı olmalı).
+        const dizi = (liste) => Java.array("java.lang.String", liste);
+        Object.entries(SAHTE_ABI).forEach(([f, v]) => {
+          try { Build[f].value = Array.isArray(v) ? dizi(v) : v; } catch (e) {}
+        });
+        Object.entries(SAHTE_BUILD_EK).forEach(([f, v]) => { try { Build[f].value = v; } catch (e) {} });
+      }
       const WifiInfo = Java.use("android.net.wifi.WifiInfo");
       WifiInfo.getSSID.implementation = function () { return '"Superonline_5G"'; };
     } catch (e) {}
-    // v2: GPU adı. Emülatör "Android Emulator OpenGL ES Translator / SwiftShader" gösterir; Galaxy S21 Mali-G78'dir.
-    ["android.opengl.GLES20", "android.opengl.GLES30", "android.opengl.GLES31", "android.opengl.GLES32"].forEach((sinif) => {
-      tumOverloadlar(sinif, "glGetString", function (o, args) {
-        const ad = args[0];
-        if (ad === 0x1F01) { kaydet("kontrol", "GL.renderer", sinif); return "Mali-G78"; } // GL_RENDERER
-        if (ad === 0x1F00) { kaydet("kontrol", "GL.vendor", sinif); return "ARM"; }        // GL_VENDOR
-        return o.apply(this, args);
-      });
-    });
   }
 }
 
@@ -259,7 +310,9 @@ function nativeKancalar(sahte) {
 
 export function kur(ayar) {
   const sahte = !!ayar.sahte;
+  const katman = new Set(ayar.katmanlar || []);
   nativeKancalar(sahte);
-  if (Java.available) Java.perform(() => javaKancalari(sahte));
-  send({ t: "hazir", ortam: sahte ? "B" : "A", java: Java.available });
+  if (Java.available) Java.perform(() => javaKancalari(sahte, katman));
+  // Python bu yanıttaki katman listesini koşu notlarına yazar: paket yeniden derlenmediyse fark edilir.
+  send({ t: "hazir", ortam: sahte ? "B" : "A", java: Java.available, katmanlar: [...katman].sort() });
 }

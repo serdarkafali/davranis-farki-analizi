@@ -1,7 +1,7 @@
-# ADR-0009: Ortam B'nin gerçekçi sensör, CPU ve GPU bilgisi
+# ADR-0009: Ortam B'nin gerçekçilik katmanları
 
 - **Durum:** Önerildi (pilot koşudan sonra kesinleşir)
-- **Tarih:** 2026-12-12
+- **Tarih:** 2026-12-12 (13 Aralık'ta katmanlı yapıya güncellendi)
 
 ## Bağlam
 
@@ -12,17 +12,42 @@ gösteriyor. v1'in B ortamında konum ve sensörler sabitti, CPU bilgisi x86 gö
 
 ## Karar
 
-`B_GERCEKCI=1` olduğunda yalnızca B ortamında (A değişmez, çünkü incelenen fark budur):
+Gerçekçilik, tek bir açma-kapama yerine **bağımsız katmanlara** bölünür. `.env` içinde
+`B_KATMANLAR=sensor,cpu,...` ile seçilir (`B_GERCEKCI=1` eski ayarı hepsini açar). Katmanlar
+yalnızca B ortamında çalışır; A değişmez, çünkü incelenen fark budur. Katmanların ayrı olmasının
+nedeni ablasyon: hangi katmanın A-B farkını gürültüye göre artırdığı ölçülebilir.
 
-1. **Sensör senaryosu** (`dfa/emulator/sensors.py`): APK'nın SHA-256'sından türetilen tohumla,
-   tekrarlanabilir bir "cepte yürüyen kullanıcı". Konum rotası (İstanbul çevresi, 1,0-1,6 m/s,
-   ±3 m GPS gürültüsü), ivmeölçer (yer çekimi + yürüyüş salınımı), jiroskop, manyetik alan,
-   ışık ve yavaş azalan pil. Emülatör konsoluna tek TCP bağlantısıyla gönderilir.
-2. **CPU maskesi:** `/proc/cpuinfo` dosyasının üzerine Exynos 2100 görünümlü sahte dosya
-   `mount -o bind` ile bağlanır; geri okunarak doğrulanır.
-3. **GPU maskesi:** Frida ajanı `GLES20/30/31/32.glGetString` çağrılarında `Mali-G78 / ARM` döndürür.
-4. **Ortam parmak izi:** hangi adımın çalıştığı koşunun notlarına yazılır
-   (`b_gercekci`, `cpuinfo_maske`, `sensor_tohum`, `sensor_komut`, `sensor_hata`).
+| Katman | Ne yapar | Nerede çalışır |
+|---|---|---|
+| `sensor` | SHA-256 tohumlu "cepte yürüyen kullanıcı": konum rotası, ivmeölçer, jiroskop, manyetik alan, ışık, azalan pil | emülatör konsolu (`sensors.py`) |
+| `cpu` | `/proc/cpuinfo` üzerine Exynos 2100 görünümlü dosya (`mount --bind`), geri okunarak doğrulanır | adb |
+| `gpu` | `glGetString` -> `Mali-G78 / ARM` | Frida ajanı |
+| `kimlik` | `Build.SUPPORTED_ABIS` (arm64), seri no, `ID/DISPLAY/RADIO`, sensör adı ve üreticisi (gerçek yonga adları), `adb_enabled` ve `development_settings_enabled` = 0 | Frida ajanı |
+| `kullanici` | 24 kişilik rehber, 30 arama, 36 SMS, 8 takvim olayı, 12 galeri fotoğrafı (sabit tohumlu, her koşuda aynı "kişi") | adb (`persona.py`) |
+| `uygulama` | `data/persona_apps/*.apk` içindeki yaygın uygulamalar (en çok 8) kurulur | adb |
+
+v1'den beri B ajanı zaten model, üretici, `Build.FINGERPRINT`, `ro.kernel.qemu`, operatör ve
+Wi-Fi adını taklit ediyordu; bu katmanlar o temelin üstüne eklenir ve temele dokunmaz.
+
+### Kural: kanca iki ortamda da kurulur
+
+Ajandaki yeni kancalar (GPU, sensör adı, geliştirici bayrakları, seri no) **A'da da kurulur ve aynı
+olayı kaydeder**; yalnızca döndürülen değer B'de ve ilgili katman açıkken değişir. İlk sürümde
+GPU kancası yalnızca B'de kuruluydu ve `kontrol` olayını yalnızca B kaydediyordu; bu, araçtan
+doğan yapay bir A-B farkı yaratırdı (hocanın 1. maddesine aykırı). Bu sürümde düzeltildi.
+
+### Ajana katman bildirme
+
+Python, ajan yüklendikten sonra `{"type":"ayar","katmanlar":[...]}` mesajı gönderir; B ajanı
+kancaları bu mesajdan sonra kurar ve hangi katmanları kurduğunu `hazir` yanıtında geri bildirir.
+Paket yeniden derlenmediyse bu yanıt gelmez; koşu notlarına `ajan_katmanlari=bildirilmedi(paket-eski?)`
+yazılır ve o koşu "kimlik/gpu açık" sayılmaz.
+
+### Ortam parmak izi
+
+Her B koşusunun notlarına yazılır: `katmanlar=...`, `cpuinfo_maske`, `sensor_tohum`, `sensor_komut`,
+`sensor_hata`, `ajan_katmanlari`, `persona=p1.0`, `kullanici_kisi=24/24` (bulunan/beklenen; arama,
+sms, olay, foto için de), `persona_uygulama=n/m`.
 
 Varsayılan kapalıdır; v1 davranışı ve çalışan koşular bozulmaz.
 
@@ -41,4 +66,14 @@ Varsayılan kapalıdır; v1 davranışı ve çalışan koşular bozulmaz.
   ve bu da raporlanır.
 - Doğrulanamayan nokta: SELinux `mount --bind` işlemini engelleyebilir; bu durumda
   `cpuinfo_maske=basarisiz` yazılır ve maske olmadan devam edilir.
-- Çevrim dışı ağırlıklı noktalar (hızlandırıcı, kamera, Bluetooth listesi) bu sürümde yok.
+- **Bilerek yapılmayanlar:**
+  - *Açık kalma süresi (uptime):* `SystemClock.uptimeMillis` kancalanırsa Android'in `Handler`
+    zamanlayıcıları da bu değeri kullandığı için uygulama içi zamanlayıcılar bozulur. Risk, kazançtan büyük.
+  - *İnsan benzeri dokunma:* Monkey rastgele dokunur; bunu değiştirmek iki ortamda eşit olmayan
+    gürültü getirir ve ayrı bir çalışma gerektirir.
+  - Bluetooth listesi, kamera donanımı, hızlandırıcı bu sürümde yok.
+- **Doğrulanamayan noktalar (cihazda `emu-test` ile görülür):** `content insert` komutlarının
+  SMS, arama kaydı ve takvim sağlayıcılarında kök kullanıcıyla çalışması Android sürümüne bağlıdır.
+  Her adım sonucu sayar (`kullanici_sms=36/36`); eksik kalan bir adım notlarda görünür, koşu çökmez.
+- `kullanici` ve `uygulama` katmanları koşu başına ek süre alır (rehber ve SMS yükleme birkaç
+  saniye, her uygulama kurulumu birkaç saniye). Eş ortam bariyeri (120 sn) bu süreyi karşılar.
