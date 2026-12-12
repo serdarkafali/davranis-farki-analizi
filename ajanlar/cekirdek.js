@@ -161,6 +161,15 @@ function javaKancalari(sahte) {
       const WifiInfo = Java.use("android.net.wifi.WifiInfo");
       WifiInfo.getSSID.implementation = function () { return '"Superonline_5G"'; };
     } catch (e) {}
+    // v2: GPU adı. Emülatör "Android Emulator OpenGL ES Translator / SwiftShader" gösterir; Galaxy S21 Mali-G78'dir.
+    ["android.opengl.GLES20", "android.opengl.GLES30", "android.opengl.GLES31", "android.opengl.GLES32"].forEach((sinif) => {
+      tumOverloadlar(sinif, "glGetString", function (o, args) {
+        const ad = args[0];
+        if (ad === 0x1F01) { kaydet("kontrol", "GL.renderer", sinif); return "Mali-G78"; } // GL_RENDERER
+        if (ad === 0x1F00) { kaydet("kontrol", "GL.vendor", sinif); return "ARM"; }        // GL_VENDOR
+        return o.apply(this, args);
+      });
+    });
   }
 }
 

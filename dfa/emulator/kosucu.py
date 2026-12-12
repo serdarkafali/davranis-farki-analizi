@@ -27,6 +27,8 @@ import frida
 
 from ..config import ayarlar
 from .adb import AdbHatasi
+from .realism import apply_cpu_mask, fingerprint_notes, start_sensors
+from .sensors import SensorDriver
 from .yonetici import UZAK_DIZIN, Emulator, frida_baslat, strace_yolu
 
 log = logging.getLogger(__name__)
@@ -218,6 +220,8 @@ def kosu_yap(
     oturum = None
     strace_p = monkey_p = None
     dur = threading.Event()
+    cpu_ok = False
+    sensor_surucu: SensorDriver | None = None
 
     def bariyer_bekle():
         if bariyer is not None:
@@ -233,6 +237,8 @@ def kosu_yap(
         adb.root()
         _saati_esitle(adb)  # snapshot misafir saatini dondurur; host saatine eşitle
         frida_baslat(adb)
+        if ay.b_gercekci and ortam == "B":
+            cpu_ok = apply_cpu_mask(adb)  # v2: x86 cpuinfo yerine Exynos görünümü
 
         # 2) kurulum
         ok, mesaj = adb.kur(apk_yolu)
@@ -270,6 +276,8 @@ def kosu_yap(
             sonuc.notlar.append("ajan 'hazir' mesajı 6 sn'de gelmedi")
         cihaz.resume(pid)
         sonuc.baslangic = time.time()
+        if ay.b_gercekci and ortam == "B":  # v2: konum rotası, ivmeölçer titreşimi, azalan pil
+            sensor_surucu = start_sensors(adb, emu.port, sha256, sure)
         # strace, uygulama devam ettirildikten HEMEN SONRA bağlanır. Askıdaki (Frida spawn) sürece
         # ptrace ile bağlanmak uygulamayı kilitliyor ve Android onu ~10 sn sonra öldürüyordu.
         # -f: sürecin mevcut ve yeni bütün iş parçacıkları. Kaybedilen: ilk ~0.5 sn (iki ortamda eşit).
@@ -307,6 +315,11 @@ def kosu_yap(
             bariyer.abort()  # eşi sonsuza dek beklemesin
     finally:
         dur.set()
+        if sensor_surucu is not None:
+            sensor_surucu.stop()
+            sensor_surucu.join(timeout=5)
+        if ay.b_gercekci and ortam == "B":
+            sonuc.notlar.extend(fingerprint_notes(cpu_ok, sensor_surucu, sha256))
         for k in ("pkill -f com.android.commands.monkey", "pkill -INT strace"):
             with contextlib.suppress(AdbHatasi):
                 adb.kabuk(k, zaman_asimi=15)

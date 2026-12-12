@@ -57,6 +57,7 @@ class Ayarlar:
     monkey_throttle_ms: int
     parca: str  # "0/1" = hepsi; "1/3" = 3 makineden 2.'si (SHA tabanlı bölme)
     worker_adi: str
+    b_gercekci: bool  # v2: B ortamında gerçekçi sensör senaryosu ve CPU maskesi (varsayılan kapalı)
 
     # Türetilen klasörler
     @property
@@ -138,6 +139,7 @@ def ayarlar() -> Ayarlar:
         monkey_throttle_ms=int(os.getenv("MONKEY_THROTTLE_MS", "300")),
         parca=os.getenv("PARCA", "0/1"),
         worker_adi=os.getenv("WORKER_ADI", socket.gethostname()),
+        b_gercekci=_bool(os.getenv("B_GERCEKCI"), False),
     )
     for klasor in (a.ham_zararli_dir, a.ham_iyi_dir, a.onbellek_dir, a.kosu_dir, a.pcap_dir, a.avd_home):
         klasor.mkdir(parents=True, exist_ok=True)
