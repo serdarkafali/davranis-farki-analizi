@@ -1,6 +1,8 @@
 """adb için ince bir sarmalayıcı. Her emülatör kendi seri numarasıyla (emulator-5554 gibi) yönetilir."""
+
 from __future__ import annotations
 
+import contextlib
 import logging
 import subprocess
 import time
@@ -25,16 +27,21 @@ class Adb:
         komut = [self._adb, "-s", self.seri, *args]
         # subprocess.run(timeout=...) Windows'ta zaman aşımından sonra da sonsuza dek bekleyebiliyor
         # (boru başka bir süreçte açık kalırsa). Bu yüzden öldürdükten sonra en fazla 5 sn beklenir.
-        p = subprocess.Popen(komut, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             text=True, encoding="utf-8", errors="replace")
+        p = subprocess.Popen(
+            komut,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         try:
             out, err = p.communicate(timeout=zaman_asimi)
         except subprocess.TimeoutExpired as e:
             p.kill()
-            try:
+            with contextlib.suppress(subprocess.TimeoutExpired):
                 p.communicate(timeout=5)
-            except subprocess.TimeoutExpired:
-                pass
             raise AdbHatasi(f"zaman aşımı: {' '.join(args)[:120]}") from e
         if kontrol and p.returncode != 0:
             raise AdbHatasi(f"{' '.join(args)[:120]} -> {p.returncode}: {(err or out).strip()[:300]}")
@@ -45,8 +52,9 @@ class Adb:
 
     def arka_plan(self, komut: str) -> subprocess.Popen:
         """Cihazda uzun süren bir komutu (strace, monkey) başlatır; Popen nesnesini döndürür."""
-        return subprocess.Popen([self._adb, "-s", self.seri, "shell", komut],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return subprocess.Popen(
+            [self._adb, "-s", self.seri, "shell", komut], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
 
     # ---- yaşam döngüsü -----------------------------------------------------------------
     def acilis_bekle(self, zaman_asimi: float = 240) -> None:

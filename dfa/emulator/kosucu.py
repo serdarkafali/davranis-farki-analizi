@@ -10,12 +10,13 @@ Adımlar (iki ortamda da birebir aynı sırayla):
   7) Kayıtlar toplanır: frida.jsonl.gz, strace.txt.gz, meta.json (+ pcap zaman aralığı)
 Sonuç durumu: basarili | eksik (uygulama erken öldü / kayıt eksik) | basarisiz (kurulamadı / başlatılamadı)
 """
+
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import logging
-import os
 import shutil
 import threading
 import time
@@ -31,7 +32,9 @@ from .yonetici import UZAK_DIZIN, Emulator, frida_baslat, strace_yolu
 log = logging.getLogger(__name__)
 
 # strace'te çok sık ve bilgisiz çağrılar: hem dosyayı şişirir hem de farkı gürültüyle doldurur
-STRACE_HARIC = "!futex,clock_gettime,gettimeofday,nanosleep,clock_nanosleep,sched_yield,epoll_pwait,getpid,gettid,getuid"
+STRACE_HARIC = (
+    "!futex,clock_gettime,gettimeofday,nanosleep,clock_nanosleep,sched_yield,epoll_pwait,getpid,gettid,getuid"
+)
 _paket_onbellek: dict[str, str] = {}
 STRACE_KAPALI = False  # sadece hata ayıklama: `emu-test --strace-yok` bunu True yapar
 
@@ -43,14 +46,16 @@ def _saati_esitle(adb) -> None:
     adb.kabuk(f"date -u {t.tm_mon:02d}{t.tm_mday:02d}{t.tm_hour:02d}{t.tm_min:02d}{t.tm_year}.{t.tm_sec:02d}")
 
 
-def _strace_bagla(adb, st: str, uzak_st: str, pid: int, sonuc: "KosuSonucu"):
+def _strace_bagla(adb, st: str, uzak_st: str, pid: int, sonuc: KosuSonucu):
     """strace'i cihazda ARKA PLANDA (nohup) başlatır ve gerçekten çalıştığını doğrular.
     Bağlanamazsa birkaç kez yeniden dener. Çıktı ve hata cihazda dfa_strace.err dosyasına yazılır."""
     uzak_err = f"{UZAK_DIZIN}/dfa_strace.err"
     hata = ""
     for deneme in range(6):
-        adb.kabuk(f"nohup {st} -f -tt -s 64 -e trace={STRACE_HARIC} -o {uzak_st} -p {pid} "
-                  f">{uzak_err} 2>&1 &", zaman_asimi=15)
+        adb.kabuk(
+            f"nohup {st} -f -tt -s 64 -e trace={STRACE_HARIC} -o {uzak_st} -p {pid} >{uzak_err} 2>&1 &",
+            zaman_asimi=15,
+        )
         time.sleep(1.0)
         calisan = adb.kabuk("pidof strace").strip()
         if calisan:
@@ -63,7 +68,7 @@ def _strace_bagla(adb, st: str, uzak_st: str, pid: int, sonuc: "KosuSonucu"):
 
 
 def monkey_seed(sha256: str) -> int:
-    return int(sha256[:8], 16) % (2 ** 31 - 1)
+    return int(sha256[:8], 16) % (2**31 - 1)
 
 
 def ajan_kaynagi(ortam: str) -> str:
@@ -94,10 +99,11 @@ def _surec_izleyici(emu: Emulator, dur: threading.Event, sonuc: KosuSonucu) -> N
     """Host tarafında emülatör sürecinin CPU ve RAM kullanımı (hocanın 'kaynak kullanımı' önerisi)."""
     try:
         import psutil
+
         if not emu.surec:
             return
         ana = psutil.Process(emu.surec.pid)
-        surecler = [ana] + ana.children(recursive=True)
+        surecler = [ana, *ana.children(recursive=True)]
         cpu, ram = [], []
         for p in surecler:
             p.cpu_percent(None)
@@ -120,7 +126,12 @@ def _surec_izleyici(emu: Emulator, dur: threading.Event, sonuc: KosuSonucu) -> N
 
 # Snapshot yüklenince misafirdeki bağlantılar geri sarılır; Frida'nın önbellekteki eski bağlantısı
 # ilk çağrıda "Broken pipe / connection is closed" verir. Bu hatalar geçicidir: yeni bağlantıyla yeniden denenir.
-_GECICI = (frida.TransportError, frida.ProtocolError, frida.ServerNotRunningError, frida.InvalidOperationError)
+_GECICI = (
+    frida.TransportError,
+    frida.ProtocolError,
+    frida.ServerNotRunningError,
+    frida.InvalidOperationError,
+)
 
 
 def _frida_isit(emu: Emulator, adb, deneme: int = 4):
@@ -144,7 +155,11 @@ def _frida_isit(emu: Emulator, adb, deneme: int = 4):
 def _ana_activity(adb, paket: str) -> str:
     """Launcher simgesi olmayan (simgesini gizleyen) uygulamalar için ilk activity'yi bulur."""
     cikti = adb.kabuk(f"dumpsys package {paket}", zaman_asimi=20)
-    bolum = cikti.split("Activity Resolver Table:", 1)[-1].split("Resolver Table:", 1)[0] if "Activity Resolver Table:" in cikti else ""
+    bolum = (
+        cikti.split("Activity Resolver Table:", 1)[-1].split("Resolver Table:", 1)[0]
+        if "Activity Resolver Table:" in cikti
+        else ""
+    )
     for satir in bolum.splitlines():
         for parca in satir.split():
             if parca.startswith(paket + "/"):
@@ -153,7 +168,7 @@ def _ana_activity(adb, paket: str) -> str:
     return ""
 
 
-def _spawn(emu: Emulator, adb, cihaz, paket: str, sonuc: "KosuSonucu"):
+def _spawn(emu: Emulator, adb, cihaz, paket: str, sonuc: KosuSonucu):
     for i in range(3):
         try:
             return cihaz.spawn([paket]), cihaz
@@ -173,14 +188,25 @@ def _spawn(emu: Emulator, adb, cihaz, paket: str, sonuc: "KosuSonucu"):
     raise RuntimeError("spawn başarısız")
 
 
-def kosu_yap(emu: Emulator, sha256: str, paket: str, apk_yolu: Path, bariyer: threading.Barrier | None,
-             sure: int | None = None, tekrar: int = 0) -> KosuSonucu:
+def kosu_yap(
+    emu: Emulator,
+    sha256: str,
+    paket: str,
+    apk_yolu: Path,
+    bariyer: threading.Barrier | None,
+    sure: int | None = None,
+    tekrar: int = 0,
+) -> KosuSonucu:
     ay = ayarlar()
     sure = sure or ay.analiz_suresi
     ortam = emu.ortam
     adb = emu.adb
     sonuc = KosuSonucu(ortam=ortam, seed=monkey_seed(sha256))
-    hedef = ay.kosu_dir / sha256 / (f"{ortam}" if tekrar == 0 and sure == ay.analiz_suresi else f"{ortam}_t{tekrar}_s{sure}")
+    hedef = (
+        ay.kosu_dir
+        / sha256
+        / (f"{ortam}" if tekrar == 0 and sure == ay.analiz_suresi else f"{ortam}_t{tekrar}_s{sure}")
+    )
     if hedef.exists():
         shutil.rmtree(hedef)
     hedef.mkdir(parents=True)
@@ -260,7 +286,8 @@ def kosu_yap(emu: Emulator, sha256: str, paket: str, apk_yolu: Path, bariyer: th
         monkey_p = adb.arka_plan(
             f"monkey -p {paket} -s {sonuc.seed} --throttle {ay.monkey_throttle_ms} "
             f"--pct-syskeys 0 --pct-appswitch 5 --ignore-crashes --ignore-timeouts "
-            f"--ignore-security-exceptions --ignore-native-crashes -v {olay_sayisi}")
+            f"--ignore-security-exceptions --ignore-native-crashes -v {olay_sayisi}"
+        )
         while time.time() - sonuc.baslangic < sure:
             time.sleep(min(5, max(0.5, sure - (time.time() - sonuc.baslangic))))
             if sonuc.pid_olu_sn < 0:
@@ -279,10 +306,8 @@ def kosu_yap(emu: Emulator, sha256: str, paket: str, apk_yolu: Path, bariyer: th
     finally:
         dur.set()
         for k in ("pkill -f com.android.commands.monkey", "pkill -INT strace"):
-            try:
+            with contextlib.suppress(AdbHatasi):
                 adb.kabuk(k, zaman_asimi=15)
-            except AdbHatasi:
-                pass
         for p in (monkey_p, strace_p):
             if p:
                 try:
@@ -294,12 +319,12 @@ def kosu_yap(emu: Emulator, sha256: str, paket: str, apk_yolu: Path, bariyer: th
                 time.sleep(1)  # ajan tamponu boşalsın
                 oturum.detach()
             except Exception:
-                pass
+                log.debug("Frida oturumu kapatılamadı", exc_info=True)
         _kayitlari_topla(emu, hedef, olaylar, sonuc, sure, tekrar)
         try:
             adb.kaldir(paket)
         except Exception:
-            pass
+            log.debug("APK kaldırılamadı: %s", paket, exc_info=True)
 
     if sonuc.hata and not sonuc.baslangic:
         sonuc.durum = "basarisiz"
@@ -310,7 +335,9 @@ def kosu_yap(emu: Emulator, sha256: str, paket: str, apk_yolu: Path, bariyer: th
     return sonuc
 
 
-def _kayitlari_topla(emu: Emulator, hedef: Path, olaylar: list[dict], sonuc: KosuSonucu, sure: int, tekrar: int) -> None:
+def _kayitlari_topla(
+    emu: Emulator, hedef: Path, olaylar: list[dict], sonuc: KosuSonucu, sure: int, tekrar: int
+) -> None:
     with gzip.open(hedef / "frida.jsonl.gz", "wt", encoding="utf-8") as f:
         for o in olaylar:
             f.write(json.dumps(o, ensure_ascii=False) + "\n")
@@ -320,13 +347,15 @@ def _kayitlari_topla(emu: Emulator, hedef: Path, olaylar: list[dict], sonuc: Kos
     try:
         err = emu.adb.kabuk(f"cat {UZAK_DIZIN}/dfa_strace.err 2>/dev/null").strip()
         # "Process N attached" satırları bilgi amaçlı; sadece gerçek hataları not et
-        gercek = [l for l in err.splitlines() if l.strip() and "attached" not in l and "detached" not in l]
+        gercek = [s for s in err.splitlines() if s.strip() and "attached" not in s and "detached" not in s]
         if gercek:
             sonuc.notlar.append("strace_err: " + " | ".join(gercek)[:300])
         if not emu.adb.kabuk(f"ls {UZAK_DIZIN}/dfa_strace.txt 2>/dev/null").strip():
-            sonuc.notlar.append("strace dosyası yok: " + emu.adb.kabuk(f"ls -la {UZAK_DIZIN} | head -20")[:400])
+            sonuc.notlar.append(
+                "strace dosyası yok: " + emu.adb.kabuk(f"ls -la {UZAK_DIZIN} | head -20")[:400]
+            )
     except Exception:
-        pass
+        log.debug("strace tanı bilgisi okunamadı", exc_info=True)
     if emu.adb.pull(f"{UZAK_DIZIN}/dfa_strace.txt", yerel):
         with yerel.open("rb") as gir, gzip.open(hedef / "strace.txt.gz", "wb") as cik:
             shutil.copyfileobj(gir, cik)
@@ -334,9 +363,17 @@ def _kayitlari_topla(emu: Emulator, hedef: Path, olaylar: list[dict], sonuc: Kos
             sonuc.strace_satir = sum(1 for _ in f)
         yerel.unlink()
     meta = {
-        "ortam": sonuc.ortam, "seri": emu.seri, "pcap": str(emu.pcap or ""),
-        "baslangic": sonuc.baslangic, "bitis": sonuc.bitis, "seed": sonuc.seed, "sure": sure,
-        "tekrar": tekrar, "pid_olu_sn": sonuc.pid_olu_sn, "notlar": sonuc.notlar, "hata": sonuc.hata,
+        "ortam": sonuc.ortam,
+        "seri": emu.seri,
+        "pcap": str(emu.pcap or ""),
+        "baslangic": sonuc.baslangic,
+        "bitis": sonuc.bitis,
+        "seed": sonuc.seed,
+        "sure": sure,
+        "tekrar": tekrar,
+        "pid_olu_sn": sonuc.pid_olu_sn,
+        "notlar": sonuc.notlar,
+        "hata": sonuc.hata,
     }
     (hedef / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 

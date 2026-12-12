@@ -8,6 +8,7 @@ Hocanin 10. maddesi (iliskili APK'lar train/test'e dagilmasin) icin `paket`,
 `sertifika_sha256` ve `aile` alanlarini simdiden tutuyoruz; model asamasinda
 gruplama bu alanlarla yapilacak.
 """
+
 from __future__ import annotations
 
 import csv
@@ -19,22 +20,22 @@ from pathlib import Path
 @dataclass
 class ManifestSatiri:
     sha256: str
-    etiket: str                 # "zararli" | "iyi"
-    aile: str                   # zararlilar icin MalwareBazaar "signature", iyiler icin "benign"
-    kaynak: str                 # "malwarebazaar" | "fdroid"
-    dosya: str                  # data klasorune gore goreli yol
+    etiket: str  # "zararli" | "iyi"
+    aile: str  # zararlilar icin MalwareBazaar "signature", iyiler icin "benign"
+    kaynak: str  # "malwarebazaar" | "fdroid"
+    dosya: str  # data klasorune gore goreli yol
     boyut: int
     paket: str = ""
     min_sdk: int = 0
     target_sdk: int = 0
-    abiler: str = ""            # "arm64-v8a;x86_64" gibi; bos = native kod yok
+    abiler: str = ""  # "arm64-v8a;x86_64" gibi; bos = native kod yok
     sertifika_sha256: str = ""
     izin_sayisi: int = 0
-    internet_izni: int = 0      # 1/0 - ag davranisi bekleyebilir miyiz?
-    uyumlu: int = 0             # emulatorde calisabilir mi (SDK + ABI kontrolu)
+    internet_izni: int = 0  # 1/0 - ag davranisi bekleyebilir miyiz?
+    uyumlu: int = 0  # emulatorde calisabilir mi (SDK + ABI kontrolu)
     uyumsuzluk_nedeni: str = ""
     ilk_gorulme: str = ""
-    kategori: str = ""          # iyi huylular icin F-Droid kategorisi
+    kategori: str = ""  # iyi huylular icin F-Droid kategorisi
 
 
 ALANLAR = [f.name for f in fields(ManifestSatiri)]

@@ -5,6 +5,7 @@ bu yüzden ajan, köprüyle birlikte paketlenmiş olarak yüklenir. Hazır paket
 (ortam_a.bundle.js, ortam_b.bundle.js). Sadece cekirdek.js'i değiştirirseniz yeniden derleyin:
     cd ajanlar && npm install && python derle.py
 """
+
 import frida
 
 for giris in ("ortam_a", "ortam_b"):
@@ -12,5 +13,6 @@ for giris in ("ortam_a", "ortam_b"):
     hatalar = []
     derleyici.on("diagnostics", hatalar.append)
     paket = derleyici.build(f"{giris}.js", project_root=".")
-    open(f"{giris}.bundle.js", "w", encoding="utf-8").write(paket)
-    print(giris, "tamam" if not hatalar else hatalar)
+    with open(f"{giris}.bundle.js", "w", encoding="utf-8") as f:
+        f.write(paket)
+    print(giris, hatalar or "tamam")

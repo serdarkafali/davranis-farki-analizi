@@ -9,6 +9,7 @@ A ile B arasında ORTAMDAN DEĞİL internetten kaynaklanan sahte farklar üretir
 da birebir aynı cevabı alır, ağ deterministik olur ve zararlı gerçek internete çıkamaz.
 Bütün istekler /kayit/ag.jsonl dosyasına yazılır.
 """
+
 import datetime
 import json
 import os
@@ -53,9 +54,16 @@ class HTTP(BaseHTTPRequestHandler):
     def _cevap(self):
         uzunluk = int(self.headers.get("Content-Length") or 0)
         govde = self.rfile.read(min(uzunluk, 1_000_000)) if uzunluk else b""
-        yaz({"tur": "https" if isinstance(self.connection, ssl.SSLSocket) else "http",
-             "yontem": self.command, "host": self.headers.get("Host", ""), "yol": self.path[:300],
-             "ua": self.headers.get("User-Agent", "")[:150], "govde_bayt": len(govde)})
+        yaz(
+            {
+                "tur": "https" if isinstance(self.connection, ssl.SSLSocket) else "http",
+                "yontem": self.command,
+                "host": self.headers.get("Host", ""),
+                "yol": self.path[:300],
+                "ua": self.headers.get("User-Agent", "")[:150],
+                "govde_bayt": len(govde),
+            }
+        )
         icerik = b'{"status":"ok"}'
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -69,6 +77,11 @@ class HTTP(BaseHTTPRequestHandler):
         pass
 
 
+# Konteynerin içinde tek süreç çalışır; paylaşılan /tmp riski yoktur.
+SERT_YOLU = "/tmp/s.crt"
+ANAHTAR_YOLU = "/tmp/s.key"
+
+
 def sertifika() -> tuple[str, str]:
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
@@ -78,17 +91,33 @@ def sertifika() -> tuple[str, str]:
     anahtar = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     ad = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "dfa-sahte-ag")])
     simdi = datetime.datetime.utcnow()
-    sert = (x509.CertificateBuilder().subject_name(ad).issuer_name(ad).public_key(anahtar.public_key())
-            .serial_number(x509.random_serial_number()).not_valid_before(simdi - datetime.timedelta(days=1))
-            .not_valid_after(simdi + datetime.timedelta(days=365)).sign(anahtar, hashes.SHA256()))
-    open("/tmp/s.crt", "wb").write(sert.public_bytes(serialization.Encoding.PEM))
-    open("/tmp/s.key", "wb").write(anahtar.private_bytes(serialization.Encoding.PEM,
-                                   serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
-    return "/tmp/s.crt", "/tmp/s.key"
+    sert = (
+        x509.CertificateBuilder()
+        .subject_name(ad)
+        .issuer_name(ad)
+        .public_key(anahtar.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(simdi - datetime.timedelta(days=1))
+        .not_valid_after(simdi + datetime.timedelta(days=365))
+        .sign(anahtar, hashes.SHA256())
+    )
+    with open(SERT_YOLU, "wb") as f:
+        f.write(sert.public_bytes(serialization.Encoding.PEM))
+    with open(ANAHTAR_YOLU, "wb") as f:
+        f.write(
+            anahtar.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.TraditionalOpenSSL,
+                serialization.NoEncryption(),
+            )
+        )
+    return SERT_YOLU, ANAHTAR_YOLU
 
 
 def main():
-    threading.Thread(target=socketserver.ThreadingUDPServer(("0.0.0.0", 53), DNS).serve_forever, daemon=True).start()
+    threading.Thread(
+        target=socketserver.ThreadingUDPServer(("0.0.0.0", 53), DNS).serve_forever, daemon=True
+    ).start()
     threading.Thread(target=ThreadingHTTPServer(("0.0.0.0", 80), HTTP).serve_forever, daemon=True).start()
     https = ThreadingHTTPServer(("0.0.0.0", 443), HTTP)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

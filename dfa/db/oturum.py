@@ -1,4 +1,5 @@
 """Veritabanı bağlantısı ve kuyruk işlemleri."""
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -48,14 +49,22 @@ def is_al(worker: str, bayat_dk: int = 25) -> Apk | None:
     """
     kosul, prm = _parca_kosulu()
     with oturum() as s:
-        s.execute(text("UPDATE apk SET durum='bekliyor' WHERE durum='isleniyor' "
-                       "AND alinma < now() - make_interval(mins => :dk)"), {"dk": bayat_dk})
-        satir = s.execute(text(f"""
+        s.execute(
+            text(
+                "UPDATE apk SET durum='bekliyor' WHERE durum='isleniyor' "
+                "AND alinma < now() - make_interval(mins => :dk)"
+            ),
+            {"dk": bayat_dk},
+        )
+        satir = s.execute(
+            text(f"""
             UPDATE apk SET durum='isleniyor', worker=:w, alinma=now(), deneme=deneme+1
             WHERE sha256 = (
                 SELECT sha256 FROM apk WHERE durum='bekliyor' AND deneme < 2 {kosul}
                 ORDER BY oncelik LIMIT 1 FOR UPDATE SKIP LOCKED)
-            RETURNING sha256"""), {"w": worker, **prm}).first()
+            RETURNING sha256"""),
+            {"w": worker, **prm},
+        ).first()
         if not satir:
             return None
         return s.get(Apk, satir[0])
@@ -63,8 +72,12 @@ def is_al(worker: str, bayat_dk: int = 25) -> Apk | None:
 
 def is_bitir(sha256: str, basarili: bool) -> None:
     with oturum() as s:
-        s.execute(text("UPDATE apk SET durum=:d WHERE sha256=:s"),
-                  {"d": "tamam" if basarili else "bekliyor", "s": sha256})
+        s.execute(
+            text("UPDATE apk SET durum=:d WHERE sha256=:s"),
+            {"d": "tamam" if basarili else "bekliyor", "s": sha256},
+        )
         # deneme sayısı 2'ye ulaşan ve hâlâ başarısız olanı kalıcı 'basarisiz' yap
-        s.execute(text("UPDATE apk SET durum='basarisiz' WHERE sha256=:s AND durum='bekliyor' AND deneme>=2"),
-                  {"s": sha256})
+        s.execute(
+            text("UPDATE apk SET durum='basarisiz' WHERE sha256=:s AND durum='bekliyor' AND deneme>=2"),
+            {"s": sha256},
+        )

@@ -5,6 +5,7 @@ Ornekler:
   python -m dfa veri-indir --sadece iyi    # sadece F-Droid
   python -m dfa veri-ozet                  # kac APK var, aile dagilimi, uyumsuzluk nedenleri
 """
+
 from __future__ import annotations
 
 import logging
@@ -22,8 +23,11 @@ konsol = Console()
 
 
 def _log_ayarla(ayrinti: bool) -> None:
-    logging.basicConfig(level=logging.DEBUG if ayrinti else logging.INFO, format="%(message)s",
-                        handlers=[RichHandler(console=konsol, show_path=False)])
+    logging.basicConfig(
+        level=logging.DEBUG if ayrinti else logging.INFO,
+        format="%(message)s",
+        handlers=[RichHandler(console=konsol, show_path=False)],
+    )
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
@@ -39,9 +43,11 @@ def veri_indir(
     ay = ayarlar()
     if sadece in ("", "iyi"):
         from .dataset import fdroid
+
         fdroid.topla(ay, iyi or ay.hedef_iyi)
     if sadece in ("", "zararli"):
         from .dataset import malwarebazaar
+
         malwarebazaar.topla(ay, zararli or ay.hedef_zararli)
     veri_ozet()
 
@@ -58,8 +64,12 @@ def veri_ozet():
         t.add_column(k)
     for etiket in ("zararli", "iyi"):
         s = [x for x in satirlar if x.etiket == etiket]
-        t.add_row(etiket, str(len(s)), str(sum(x.uyumlu for x in s)),
-                  str(sum(1 for x in s if x.uyumlu and x.internet_izni)))
+        t.add_row(
+            etiket,
+            str(len(s)),
+            str(sum(x.uyumlu for x in s)),
+            str(sum(1 for x in s if x.uyumlu and x.internet_izni)),
+        )
     konsol.print(t)
 
     aileler = Table(title="Zararli aile dagilimi (uyumlu, ilk 15)")
@@ -80,6 +90,7 @@ def db_kur():
     """Tabloları oluşturur ve manifest.csv'deki uyumlu APK'ları kuyruğa ekler."""
     _log_ayarla(False)
     from .db.yukle import manifesti_yukle
+
     yeni, toplam = manifesti_yukle()
     konsol.print(f"[green]Kuyruk hazır:[/green] {yeni} yeni APK eklendi (toplam uyumlu {toplam}).")
 
@@ -88,12 +99,17 @@ def db_kur():
 def durum():
     """Kuyruk ve koşu durumunu özetler (panel: http://localhost:8000)."""
     from sqlalchemy import text
+
     from .db.oturum import motor
+
     with motor().connect() as c:
         apk = c.execute(text("SELECT durum, count(*) FROM apk GROUP BY durum ORDER BY 1")).all()
-        kosu = c.execute(text("SELECT ortam, durum, count(*) FROM kosu WHERE tekrar=0 GROUP BY 1,2 ORDER BY 1,2")).all()
+        kosu = c.execute(
+            text("SELECT ortam, durum, count(*) FROM kosu WHERE tekrar=0 GROUP BY 1,2 ORDER BY 1,2")
+        ).all()
     t = Table(title="APK kuyruğu")
-    t.add_column("Durum"); t.add_column("Sayı")
+    t.add_column("Durum")
+    t.add_column("Sayı")
     for d, n in apk:
         t.add_row(d, str(n))
     konsol.print(t)
@@ -107,27 +123,36 @@ def durum():
 
 # ============================== Emülatör ==============================
 @app.command("emu-hazirla")
-def emu_hazirla(cift: int = typer.Option(None, help="Kaç çift için hazırlansın (varsayılan: .env CIFT_SAYISI)")):
+def emu_hazirla(
+    cift: int = typer.Option(None, help="Kaç çift için hazırlansın (varsayılan: .env CIFT_SAYISI)"),
+):
     """Tek seferlik: her emülatör için AVD oluşturur, temiz_A ve temiz_B snapshot'larını kaydeder
     (AVD başına ~3 dk). Hazır olanları atlar; çift sayısını artırınca sadece yenileri kurar."""
     _log_ayarla(False)
     from .emulator.yonetici import snapshotlari_hazirla
+
     snapshotlari_hazirla(cift or ayarlar().cift_sayisi)
     konsol.print("[green]Snapshot'lar hazır.[/green] Sonraki adım: python -m dfa emu-test")
 
 
 @app.command("emu-test")
-def emu_test(sure: int = typer.Option(30, help="Test analizi süresi (sn)"),
-             strace_yok: bool = typer.Option(False, "--strace-yok", help="Hata ayıklama: strace olmadan dene")):
+def emu_test(
+    sure: int = typer.Option(30, help="Test analizi süresi (sn)"),
+    strace_yok: bool = typer.Option(False, "--strace-yok", help="Hata ayıklama: strace olmadan dene"),
+):
     """Bir çift emülatör açıp kuyruktaki ilk iyi huylu APK ile kısa bir A/B analizi yapar (duman testi)."""
     _log_ayarla(False)
     from .emulator import kosucu
+
     kosucu.STRACE_KAPALI = bool(strace_yok)
     import time
+
     from sqlalchemy import select
+
     from .db.modeller import Apk
     from .db.oturum import oturum
     from .emulator.worker import _emulatorleri_ac, _kapat, apk_hazirla, cift_analiz
+
     with oturum() as s:
         apk = s.scalars(select(Apk).where(Apk.etiket == "iyi", Apk.internet_izni.is_(True)).limit(1)).first()
     if apk is None:
@@ -139,23 +164,31 @@ def emu_test(sure: int = typer.Option(30, help="Test analizi süresi (sn)"),
         t0 = time.time()
         sa, sb = cift_analiz(a, b, apk, apk_hazirla(apk, gecici), sure=sure, tekrar=99)
         for s in (sa, sb):
-            konsol.print(f"Ortam {s.ortam}: durum={s.durum} frida_olay={s.olay_sayisi} strace_satir={s.strace_satir} "
-                         f"uygulama_oldu_sn={s.pid_olu_sn} cpu={s.cpu_ort:.0f}% ram={s.ram_maks_mb:.0f}MB "
-                         f"hata={s.hata or '-'} notlar={s.notlar}")
+            konsol.print(
+                f"Ortam {s.ortam}: durum={s.durum} frida_olay={s.olay_sayisi} strace_satir={s.strace_satir} "
+                f"uygulama_oldu_sn={s.pid_olu_sn} cpu={s.cpu_ort:.0f}% ram={s.ram_maks_mb:.0f}MB "
+                f"hata={s.hata or '-'} notlar={s.notlar}"
+            )
         konsol.print(f"Toplam süre: {time.time() - t0:.0f} sn. Kayıtlar: {sa.ham_dizin}")
     finally:
         _kapat(a, b)
 
 
 @app.command("karsilastir")
-def karsilastir(sha: str = typer.Option("ea832ffd", help="Analiz edilecek APK'nın SHA-256'sının başı"),
-         sure: int = typer.Option(180, help="Analiz süresi (sn)"),
-         pencereli: bool = typer.Option(True, help="Emülatör pencerelerini göster")):
+def karsilastir(
+    sha: str = typer.Option("ea832ffd", help="Analiz edilecek APK'nın SHA-256'sının başı"),
+    sure: int = typer.Option(180, help="Analiz süresi (sn)"),
+    pencereli: bool = typer.Option(True, help="Emülatör pencerelerini göster"),
+):
     """Tek APK için A/B analizi: iki ortamda eş zamanlı çalıştırır, ardından A ile B'yi karşılaştıran tablolar basar."""
-    import os, threading, time
+    import os
+    import threading
+    import time
     from pathlib import Path
-    from rich.progress import Progress, BarColumn, TimeRemainingColumn
+
+    from rich.progress import BarColumn, Progress, TimeRemainingColumn
     from sqlalchemy import select
+
     if pencereli:
         os.environ["EMU_PENCERELI"] = "1"
         ayarlar.cache_clear()
@@ -164,6 +197,7 @@ def karsilastir(sha: str = typer.Option("ea832ffd", help="Analiz edilecek APK'n�
     from .db.oturum import oturum
     from .emulator.worker import _emulatorleri_ac, _kapat, apk_hazirla, cift_analiz
     from .ozellik.cikarim import kosu_ozellik
+
     with oturum() as s:
         apk = s.scalars(select(Apk).where(Apk.sha256.like(f"{sha.lower()}%")).limit(1)).first()
         if apk is None:
@@ -180,15 +214,26 @@ def karsilastir(sha: str = typer.Option("ea832ffd", help="Analiz edilecek APK'n�
     sonuc: dict = {}
     try:
         yol = apk_hazirla(apk, gecici)
-        is_ = threading.Thread(target=lambda: sonuc.update(zip("AB", cift_analiz(a, b, apk, yol, sure=sure, tekrar=98))))
+        is_ = threading.Thread(
+            target=lambda: sonuc.update(
+                zip("AB", cift_analiz(a, b, apk, yol, sure=sure, tekrar=98), strict=True)
+            )
+        )
         t0 = time.time()
         is_.start()
-        with Progress("[progress.description]{task.description}", BarColumn(), TimeRemainingColumn(), console=konsol) as pr:
+        with Progress(
+            "[progress.description]{task.description}", BarColumn(), TimeRemainingColumn(), console=konsol
+        ) as pr:
             g = pr.add_task("Hazırlık (snapshot, kurulum, Frida)...", total=sure)
             while is_.is_alive():
                 time.sleep(1)
-                pr.update(g, completed=min(sure, max(0, time.time() - t0 - 25)),
-                          description="Analiz sürüyor: Monkey dokunuyor, Frida + strace kaydediyor" if time.time() - t0 > 25 else "Hazırlık (snapshot, kurulum, Frida)...")
+                pr.update(
+                    g,
+                    completed=min(sure, max(0, time.time() - t0 - 25)),
+                    description="Analiz sürüyor: Monkey dokunuyor, Frida + strace kaydediyor"
+                    if time.time() - t0 > 25
+                    else "Hazırlık (snapshot, kurulum, Frida)...",
+                )
             pr.update(g, completed=sure, description="Bitti")
     finally:
         _kapat(a, b)
@@ -204,7 +249,11 @@ def karsilastir(sha: str = typer.Option("ea832ffd", help="Analiz edilecek APK'n�
     t.add_row("Frida olayı", str(sa.olay_sayisi), str(sb.olay_sayisi))
     t.add_row("strace satırı", str(sa.strace_satir), str(sb.strace_satir))
     t.add_row("Uygulama kapandı (sn)", str(sa.pid_olu_sn), str(sb.pid_olu_sn))
-    t.add_row("CPU ort. / RAM maks", f"%{sa.cpu_ort:.0f} / {sa.ram_maks_mb:.0f} MB", f"%{sb.cpu_ort:.0f} / {sb.ram_maks_mb:.0f} MB")
+    t.add_row(
+        "CPU ort. / RAM maks",
+        f"%{sa.cpu_ort:.0f} / {sa.ram_maks_mb:.0f} MB",
+        f"%{sb.cpu_ort:.0f} / {sb.ram_maks_mb:.0f} MB",
+    )
     konsol.print(t)
 
     api_a, api_b = Counter(oa.get("api", {})), Counter(ob.get("api", {}))
@@ -248,16 +297,22 @@ def karsilastir(sha: str = typer.Option("ea832ffd", help="Analiz edilecek APK'n�
 
 
 @app.command("calistir")
-def calistir(cift: int = typer.Option(None, help="Paralel emülatör çifti sayısı (varsayılan: .env CIFT_SAYISI)")):
+def calistir(
+    cift: int = typer.Option(None, help="Paralel emülatör çifti sayısı (varsayılan: .env CIFT_SAYISI)"),
+):
     """Toplu analiz: her çift için ayrı bir worker süreci açar. Ctrl+C ile güvenle durur, kaldığı yerden devam eder."""
     import multiprocessing as mp
+
     from .emulator.worker import worker_dongusu
+
     n = cift or ayarlar().cift_sayisi
     konsol.print(f"{n} emülatör çifti başlatılıyor ({2 * n} emülatör). Panel: http://localhost:8000")
     surecler = [mp.Process(target=worker_dongusu, args=(i,), name=f"cift{i}") for i in range(n)]
-    for i, p in enumerate(surecler):
+    for p in surecler:
         p.start()
-        import time; time.sleep(20)  # emülatörler aynı anda açılıp diski boğmasın
+        import time
+
+        time.sleep(20)  # emülatörler aynı anda açılıp diski boğmasın
     for p in surecler:
         p.join()
 
@@ -277,13 +332,22 @@ def sure_kosusu(apk_sayisi: int = 30):
 def _deney_kosusu(apk_sayisi: int, tekrar_sayisi: int, sure: int | None):
     _log_ayarla(False)
     from sqlalchemy import text
+
     from .db.modeller import Apk
     from .db.oturum import motor, oturum
     from .emulator.worker import _emulatorleri_ac, _kapat, apk_hazirla, cift_analiz
+
     with motor().connect() as c:
-        shalar = [r[0] for r in c.execute(text(
-            "SELECT a.sha256 FROM apk a JOIN kosu k ON k.sha256=a.sha256 AND k.tekrar=0 AND k.durum='basarili' "
-            "GROUP BY a.sha256, a.etiket HAVING count(*)=2 ORDER BY a.etiket, md5(a.sha256) LIMIT :n"), {"n": apk_sayisi})]
+        shalar = [
+            r[0]
+            for r in c.execute(
+                text(
+                    "SELECT a.sha256 FROM apk a JOIN kosu k ON k.sha256=a.sha256 AND k.tekrar=0 AND k.durum='basarili' "
+                    "GROUP BY a.sha256, a.etiket HAVING count(*)=2 ORDER BY a.etiket, md5(a.sha256) LIMIT :n"
+                ),
+                {"n": apk_sayisi},
+            )
+        ]
     gecici = ayarlar().data_dir / "tmp" / "deney"
     gecici.mkdir(parents=True, exist_ok=True)
     a, b = _emulatorleri_ac(0)
@@ -305,6 +369,7 @@ def ozellik_cikar(yeniden: bool = typer.Option(False, "--yeniden", help="Hepsini
     """Ham kayıtlardan (strace, Frida, pcap) özellik çıkarır ve veritabanına yazar."""
     _log_ayarla(False)
     from .ozellik.cikarim import hepsini_cikar
+
     konsol.print(f"[green]{hepsini_cikar(yeniden)} koşunun özellikleri çıkarıldı.[/green]")
 
 
@@ -314,6 +379,7 @@ def egit(hizli: bool = typer.Option(False, "--hizli", help="Sadece 2 algoritma (
     saklanma, ağ doğrulama, kaynak kullanımı, SHAP. Çıktı: sonuclar/rapor.md"""
     _log_ayarla(False)
     from .model.egitim import tum_deneyler
+
     tum_deneyler(hizli)
 
 
@@ -322,6 +388,7 @@ def sure_deneyi_cmd():
     """60 / 180 / 300 sn karşılaştırması (önce sure-kosusu + ozellik-cikar)."""
     _log_ayarla(False)
     from .model.egitim import sure_deneyi
+
     sure_deneyi()
 
 
@@ -330,6 +397,7 @@ def tekrar_deneyi_cmd():
     """Tekrarlanabilirlik analizi (önce tekrar-kosusu + ozellik-cikar)."""
     _log_ayarla(False)
     from .model.egitim import tekrarlanabilirlik
+
     tekrarlanabilirlik()
 
 

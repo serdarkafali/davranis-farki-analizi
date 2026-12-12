@@ -11,9 +11,9 @@ Hocanın 6. maddesi: her APK'dan önce ilgili snapshot yeniden yüklenir (temiz 
 Hocanın 7. maddesi: kontrollü ağ -> emülatör DNS'i sahte DNS'e yönlenir, iptables ile sadece
 host'taki sahte servislere çıkış serbesttir (doğrudan IP'ye bağlanma denemeleri Frida'da kaydedilir).
 """
+
 from __future__ import annotations
 
-import io
 import logging
 import random
 import subprocess
@@ -67,26 +67,58 @@ def avd_olustur(ad: str, zorla: bool = False) -> None:
         if not Path(ay.avdmanager).exists():
             raise SystemExit(
                 f"avdmanager bulunamadı: {ay.avdmanager}\n"
-                "Android Studio > SDK Manager > SDK Tools > 'Android SDK Command-line Tools (latest)' kurun.")
+                "Android Studio > SDK Manager > SDK Tools > 'Android SDK Command-line Tools (latest)' kurun."
+            )
         log.info("AVD oluşturuluyor: %s (%s)", ad, ay.sistem_imaji)
-        subprocess.run([ay.avdmanager, "create", "avd", "-n", ad, "-k", ay.sistem_imaji,
-                        "-d", "pixel_4", "--force"], input="no\n", text=True, check=True)
+        subprocess.run(
+            [ay.avdmanager, "create", "avd", "-n", ad, "-k", ay.sistem_imaji, "-d", "pixel_4", "--force"],
+            input="no\n",
+            text=True,
+            check=True,
+        )
     config = ayarlar().avd_home / f"{ad}.avd" / "config.ini"
-    satirlar = dict(l.split("=", 1) for l in config.read_text(encoding="utf-8").splitlines() if "=" in l)
-    satirlar.update({
-        "hw.ramSize": str(ay.emu_ram_mb), "hw.cpu.ncore": str(ay.emu_cekirdek),
-        "disk.dataPartition.size": "6G", "hw.keyboard": "yes", "hw.audioInput": "no",
-        "hw.camera.back": "none", "hw.camera.front": "none", "fastboot.forceColdBoot": "no",
-        "hw.gpu.enabled": "yes", "hw.gpu.mode": "swiftshader_indirect", "vm.heapSize": "256",
-    })
+    satirlar = dict(s.split("=", 1) for s in config.read_text(encoding="utf-8").splitlines() if "=" in s)
+    satirlar.update(
+        {
+            "hw.ramSize": str(ay.emu_ram_mb),
+            "hw.cpu.ncore": str(ay.emu_cekirdek),
+            "disk.dataPartition.size": "6G",
+            "hw.keyboard": "yes",
+            "hw.audioInput": "no",
+            "hw.camera.back": "none",
+            "hw.camera.front": "none",
+            "fastboot.forceColdBoot": "no",
+            "hw.gpu.enabled": "yes",
+            "hw.gpu.mode": "swiftshader_indirect",
+            "vm.heapSize": "256",
+        }
+    )
     config.write_text("\n".join(f"{k}={v}" for k, v in satirlar.items()) + "\n", encoding="utf-8")
 
 
 def baslat(port: int, ortam: str | None, salt_okunur: bool = True, pcap: Path | None = None) -> Emulator:
     ay = ayarlar()
-    args = [ay.emulator, "-avd", avd_adi(port), "-port", str(port), "-no-audio", "-no-boot-anim",
-            "-gpu", "swiftshader_indirect", "-memory", str(ay.emu_ram_mb), "-cores", str(ay.emu_cekirdek),
-            "-dns-server", ay.dns_sunucu, "-netdelay", "none", "-netspeed", "full"]
+    args = [
+        ay.emulator,
+        "-avd",
+        avd_adi(port),
+        "-port",
+        str(port),
+        "-no-audio",
+        "-no-boot-anim",
+        "-gpu",
+        "swiftshader_indirect",
+        "-memory",
+        str(ay.emu_ram_mb),
+        "-cores",
+        str(ay.emu_cekirdek),
+        "-dns-server",
+        ay.dns_sunucu,
+        "-netdelay",
+        "none",
+        "-netspeed",
+        "full",
+    ]
     if not ay.pencereli:
         args.append("-no-window")
     if salt_okunur:
@@ -104,8 +136,12 @@ def baslat(port: int, ortam: str | None, salt_okunur: bool = True, pcap: Path | 
     log_dir.mkdir(parents=True, exist_ok=True)
     log_yolu = log_dir / f"emulator_{port}.log"
     log_dosyasi = log_yolu.open("w", encoding="utf-8", errors="replace")
-    surec = subprocess.Popen(args, stdout=log_dosyasi, stderr=subprocess.STDOUT,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    surec = subprocess.Popen(
+        args,
+        stdout=log_dosyasi,
+        stderr=subprocess.STDOUT,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
     emu = Emulator(port, ortam or "", surec, pcap)
     # Emülatör hemen kapanırsa 240 sn beklemek yerine logdaki hatayı göster
     for _ in range(30):
@@ -160,7 +196,9 @@ def _ortak_kurulum(adb: Adb) -> None:
         adb.kabuk(f"chmod 755 {UZAK_DIZIN}/strace")
         yol = f"{UZAK_DIZIN}/strace"
     if not yol:
-        raise SystemExit("Cihazda strace yok ve .env STRACE_YOLU boş. x86_64 statik strace dosyasının yolunu yazın.")
+        raise SystemExit(
+            "Cihazda strace yok ve .env STRACE_YOLU boş. x86_64 statik strace dosyasının yolunu yazın."
+        )
     adb.kabuk(f"echo {yol} > {STRACE_KAYIT}")
     log.info("strace: %s (%s)", yol, adb.kabuk(f"{yol} -V | head -1"))
 
@@ -183,51 +221,105 @@ def _ortak_kurulum(adb: Adb) -> None:
         adb.kabuk(k)
     # Kontrollü ağ: sadece host (10.0.2.2: sahte HTTP/HTTPS) ve emülatör DNS'i (10.0.2.3) serbest
     ag = [
-        "iptables -F OUTPUT", "iptables -A OUTPUT -o lo -j ACCEPT",
-        "iptables -A OUTPUT -d 10.0.2.2 -j ACCEPT", "iptables -A OUTPUT -d 10.0.2.3 -j ACCEPT",
-        "iptables -A OUTPUT -d 10.0.2.15 -j ACCEPT", "iptables -A OUTPUT -j REJECT",
-        "ip6tables -F OUTPUT", "ip6tables -A OUTPUT -o lo -j ACCEPT", "ip6tables -A OUTPUT -j REJECT",
+        "iptables -F OUTPUT",
+        "iptables -A OUTPUT -o lo -j ACCEPT",
+        "iptables -A OUTPUT -d 10.0.2.2 -j ACCEPT",
+        "iptables -A OUTPUT -d 10.0.2.3 -j ACCEPT",
+        "iptables -A OUTPUT -d 10.0.2.15 -j ACCEPT",
+        "iptables -A OUTPUT -j REJECT",
+        "ip6tables -F OUTPUT",
+        "ip6tables -A OUTPUT -o lo -j ACCEPT",
+        "ip6tables -A OUTPUT -j REJECT",
     ]
     for k in ag:
         adb.kabuk(k)
     frida_baslat(adb)
 
 
-ISIMLER = ["Ahmet Yılmaz", "Ayşe Kaya", "Mehmet Demir", "Fatma Şahin", "Mustafa Çelik", "Emine Yıldız",
-           "Ali Öztürk", "Zeynep Aydın", "Hüseyin Arslan", "Elif Doğan", "Murat Kılıç", "Hatice Aslan",
-           "İbrahim Çetin", "Merve Kara", "Hasan Koç", "Esra Kurt", "Yusuf Özdemir", "Büşra Şimşek",
-           "Ömer Polat", "Seda Erdoğan", "Annem", "Babam", "İş - Kerem Bey", "Kuaför Selin", "Kardeşim"]
-SMS_METINLERI = ["Akşam geliyor musun?", "Toplantı 14:00'e alındı", "Doğum günün kutlu olsun!",
-                 "Kargonuz yola çıktı, takip no: 3847562", "Tamam, görüşürüz", "Faturanız 249,90 TL",
-                 "Eve gelirken ekmek al", "Maç kaçta başlıyor?", "Ödevi gönderdim", "Yarın arar mısın?"]
+ISIMLER = [
+    "Ahmet Yılmaz",
+    "Ayşe Kaya",
+    "Mehmet Demir",
+    "Fatma Şahin",
+    "Mustafa Çelik",
+    "Emine Yıldız",
+    "Ali Öztürk",
+    "Zeynep Aydın",
+    "Hüseyin Arslan",
+    "Elif Doğan",
+    "Murat Kılıç",
+    "Hatice Aslan",
+    "İbrahim Çetin",
+    "Merve Kara",
+    "Hasan Koç",
+    "Esra Kurt",
+    "Yusuf Özdemir",
+    "Büşra Şimşek",
+    "Ömer Polat",
+    "Seda Erdoğan",
+    "Annem",
+    "Babam",
+    "İş - Kerem Bey",
+    "Kuaför Selin",
+    "Kardeşim",
+]
+SMS_METINLERI = [
+    "Akşam geliyor musun?",
+    "Toplantı 14:00'e alındı",
+    "Doğum günün kutlu olsun!",
+    "Kargonuz yola çıktı, takip no: 3847562",
+    "Tamam, görüşürüz",
+    "Faturanız 249,90 TL",
+    "Eve gelirken ekmek al",
+    "Maç kaçta başlıyor?",
+    "Ödevi gönderdim",
+    "Yarın arar mısın?",
+]
 
 
 def _kullanici_izleri(adb: Adb) -> None:
     """Ortam B: gerçek bir kullanıcının telefonunda olacak izler. Sabit tohum -> her seferinde aynı içerik."""
-    rnd = random.Random(440)
+    rnd = random.Random(440)  # noqa: S311  (sahte kullanıcı verisi, tekrarlanabilir olmalı)
     adb.kabuk("setprop persist.sys.timezone Europe/Istanbul")
     for i, ad in enumerate(ISIMLER):
-        tel = f"+90 5{rnd.randint(30, 59)} {rnd.randint(100, 999)} {rnd.randint(10, 99)} {rnd.randint(10, 99)}"
-        adb.kabuk("content insert --uri content://com.android.contacts/raw_contacts "
-                  "--bind account_type:n: --bind account_name:n:")
+        tel = (
+            f"+90 5{rnd.randint(30, 59)} {rnd.randint(100, 999)} {rnd.randint(10, 99)} {rnd.randint(10, 99)}"
+        )
+        adb.kabuk(
+            "content insert --uri content://com.android.contacts/raw_contacts "
+            "--bind account_type:n: --bind account_name:n:"
+        )
         rid = i + 1
-        adb.kabuk(f"content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:{rid} "
-                  f"--bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'{ad}'")
-        adb.kabuk(f"content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:{rid} "
-                  f"--bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'{tel}' --bind data2:i:2")
+        adb.kabuk(
+            f"content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:{rid} "
+            f"--bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'{ad}'"
+        )
+        adb.kabuk(
+            f"content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:{rid} "
+            f"--bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'{tel}' --bind data2:i:2"
+        )
     simdi = int(time.time() * 1000)
-    for i in range(30):
+    for _ in range(30):
         tel = f"+905{rnd.randint(30, 59)}{rnd.randint(1000000, 9999999)}"
         tarih = simdi - rnd.randint(1, 60) * 86400000
-        adb.kabuk(f"content insert --uri content://sms --bind address:s:{tel} "
-                  f"--bind body:s:'{rnd.choice(SMS_METINLERI)}' --bind type:i:{rnd.choice([1, 2])} "
-                  f"--bind date:l:{tarih} --bind read:i:1")
-        adb.kabuk(f"content insert --uri content://call_log/calls --bind number:s:{tel} "
-                  f"--bind type:i:{rnd.choice([1, 2, 3])} --bind duration:i:{rnd.randint(5, 900)} "
-                  f"--bind date:l:{tarih}")
+        adb.kabuk(
+            f"content insert --uri content://sms --bind address:s:{tel} "
+            f"--bind body:s:'{rnd.choice(SMS_METINLERI)}' --bind type:i:{rnd.choice([1, 2])} "
+            f"--bind date:l:{tarih} --bind read:i:1"
+        )
+        adb.kabuk(
+            f"content insert --uri content://call_log/calls --bind number:s:{tel} "
+            f"--bind type:i:{rnd.choice([1, 2, 3])} --bind duration:i:{rnd.randint(5, 900)} "
+            f"--bind date:l:{tarih}"
+        )
     _fotograflar(adb, rnd)
-    for k in ("dumpsys battery set level 73", "dumpsys battery set ac 0", "dumpsys battery set usb 0",
-              "dumpsys battery unplug", "settings put global bluetooth_on 1"):
+    for k in (
+        "dumpsys battery set level 73",
+        "dumpsys battery set ac 0",
+        "dumpsys battery set usb 0",
+        "dumpsys battery unplug",
+        "settings put global bluetooth_on 1",
+    ):
         adb.kabuk(k)
 
 
@@ -240,14 +332,19 @@ def _fotograflar(adb: Adb, rnd: random.Random, adet: int = 12) -> None:
     gecici = ayarlar().onbellek_dir / "foto"
     gecici.mkdir(parents=True, exist_ok=True)
     adb.kabuk("mkdir -p /sdcard/DCIM/Camera")
-    for i in range(adet):
+    for _ in range(adet):
         img = Image.new("RGB", (1200, 900), tuple(rnd.randint(30, 220) for _ in range(3)))
         d = ImageDraw.Draw(img)
         for _ in range(25):
             x, y = rnd.randint(0, 1100), rnd.randint(0, 800)
-            d.ellipse([x, y, x + rnd.randint(20, 200), y + rnd.randint(20, 200)],
-                      fill=tuple(rnd.randint(0, 255) for _ in range(3)))
-        yol = gecici / f"IMG_2025{rnd.randint(1, 12):02d}{rnd.randint(1, 28):02d}_{rnd.randint(100000, 235959)}.jpg"
+            d.ellipse(
+                [x, y, x + rnd.randint(20, 200), y + rnd.randint(20, 200)],
+                fill=tuple(rnd.randint(0, 255) for _ in range(3)),
+            )
+        yol = (
+            gecici
+            / f"IMG_2025{rnd.randint(1, 12):02d}{rnd.randint(1, 28):02d}_{rnd.randint(100000, 235959)}.jpg"
+        )
         img.save(yol, quality=85)
         adb.push(yol, f"/sdcard/DCIM/Camera/{yol.name}")
     adb.kabuk("content call --method scan_volume --uri content://media --arg external_primary")

@@ -3,6 +3,7 @@
 Bir bilgisayarda CIFT_SAYISI kadar worker süreci açılır (`python -m dfa calistir`).
 Worker'lar aynı PostgreSQL'e bağlıysa işleri otomatik paylaşır (FOR UPDATE SKIP LOCKED).
 """
+
 from __future__ import annotations
 
 import io
@@ -28,15 +29,20 @@ _dur = threading.Event()
 
 def _db_dene(fn, *args, deneme: int = 40, **kw):
     """Veritabanı geçici olarak gidince (Docker yeniden başlıyor vb.) çökme; 15 sn arayla bekle ve tekrar dene."""
-    from sqlalchemy.exc import OperationalError, InterfaceError
+    from sqlalchemy.exc import InterfaceError, OperationalError
+
     for i in range(deneme):
         try:
             return fn(*args, **kw)
         except (OperationalError, InterfaceError) as e:
             if i == deneme - 1:
                 raise
-            log.warning("Veritabanına ulaşılamadı, 15 sn sonra tekrar denenecek (%d/%d): %s", i + 1, deneme,
-                        str(e).splitlines()[0][:120])
+            log.warning(
+                "Veritabanına ulaşılamadı, 15 sn sonra tekrar denenecek (%d/%d): %s",
+                i + 1,
+                deneme,
+                str(e).splitlines()[0][:120],
+            )
             time.sleep(15)
 
 
@@ -60,20 +66,38 @@ def apk_hazirla(apk: Apk, gecici: Path) -> Path:
 
 def _kaydet(apk: Apk, s: KosuSonucu, emu: Emulator, sure: int, tekrar: int) -> None:
     with oturum() as ses:
-        eski = ses.query(Kosu).filter_by(sha256=apk.sha256, ortam=s.ortam, tekrar=tekrar, sure_hedef=sure).first()
+        eski = (
+            ses.query(Kosu)
+            .filter_by(sha256=apk.sha256, ortam=s.ortam, tekrar=tekrar, sure_hedef=sure)
+            .first()
+        )
         if eski:
             ses.delete(eski)
             ses.flush()
-        ses.add(Kosu(
-            sha256=apk.sha256, ortam=s.ortam, tekrar=tekrar, sure_hedef=sure, worker=ayarlar().worker_adi,
-            emulator=emu.seri, monkey_seed=s.seed, baslangic=s.baslangic, bitis=s.bitis, durum=s.durum,
-            hata=(s.hata + (" | " + "; ".join(s.notlar) if s.notlar else ""))[:2000], ham_dizin=s.ham_dizin,
-            pid_olu_sn=s.pid_olu_sn, cpu_ort=s.cpu_ort, ram_maks_mb=s.ram_maks_mb,
-        ))
+        ses.add(
+            Kosu(
+                sha256=apk.sha256,
+                ortam=s.ortam,
+                tekrar=tekrar,
+                sure_hedef=sure,
+                worker=ayarlar().worker_adi,
+                emulator=emu.seri,
+                monkey_seed=s.seed,
+                baslangic=s.baslangic,
+                bitis=s.bitis,
+                durum=s.durum,
+                hata=(s.hata + (" | " + "; ".join(s.notlar) if s.notlar else ""))[:2000],
+                ham_dizin=s.ham_dizin,
+                pid_olu_sn=s.pid_olu_sn,
+                cpu_ort=s.cpu_ort,
+                ram_maks_mb=s.ram_maks_mb,
+            )
+        )
 
 
-def cift_analiz(a: Emulator, b: Emulator, apk: Apk, apk_yolu: Path, sure: int | None = None,
-                tekrar: int = 0) -> tuple[KosuSonucu, KosuSonucu]:
+def cift_analiz(
+    a: Emulator, b: Emulator, apk: Apk, apk_yolu: Path, sure: int | None = None, tekrar: int = 0
+) -> tuple[KosuSonucu, KosuSonucu]:
     bariyer = threading.Barrier(2)
     sonuclar: dict[str, KosuSonucu] = {}
 
@@ -110,7 +134,9 @@ def _kapat(*emulatorler: Emulator) -> None:
 
 
 def worker_dongusu(cift_no: int) -> None:
-    logging.basicConfig(level=logging.INFO, format=f"[çift {cift_no}] %(asctime)s %(message)s", datefmt="%H:%M:%S")
+    logging.basicConfig(
+        level=logging.INFO, format=f"[çift {cift_no}] %(asctime)s %(message)s", datefmt="%H:%M:%S"
+    )
     signal.signal(signal.SIGINT, lambda *_: _dur.set())
     ay = ayarlar()
     gecici = ay.data_dir / "tmp" / f"cift{cift_no}"
@@ -130,8 +156,15 @@ def worker_dongusu(cift_no: int) -> None:
                 sa, sb = cift_analiz(a, b, apk, yol)
                 basarili = sa.durum != "basarisiz" and sb.durum != "basarisiz"
                 _db_dene(is_bitir, apk.sha256, basarili)
-                log.info("%s %-8s %-14s A=%s B=%s (%.0f sn)", apk.sha256[:10], apk.etiket, apk.aile[:14],
-                         sa.durum, sb.durum, time.time() - t0)
+                log.info(
+                    "%s %-8s %-14s A=%s B=%s (%.0f sn)",
+                    apk.sha256[:10],
+                    apk.etiket,
+                    apk.aile[:14],
+                    sa.durum,
+                    sb.durum,
+                    time.time() - t0,
+                )
             except Exception as e:
                 log.exception("APK %s işlenemedi: %s", apk.sha256[:10], e)
                 _db_dene(is_bitir, apk.sha256, False)

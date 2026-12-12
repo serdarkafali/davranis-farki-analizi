@@ -4,19 +4,21 @@ Bu bir STATIK ANALIZ DEGILDIR: davranis ozelligi cikarmiyoruz. Sadece hocanin is
 "Android surumu (minSdk/targetSdk) ve ABI uygunlugu" filtresini ve gruplama icin gereken
 paket adi / imza sertifikasini okuyoruz.
 """
+
 from __future__ import annotations
 
 import hashlib
 import logging
 from dataclasses import dataclass
 
+log = logging.getLogger(__name__)
 logging.getLogger("androguard").setLevel(logging.ERROR)
 try:  # androguard 4.x cok konusur; loguru kullaniyorsa sustur
     from loguru import logger as _lg
 
     _lg.remove()
 except Exception:  # pragma: no cover
-    pass
+    logging.getLogger(__name__).debug("loguru susturulamadı", exc_info=True)
 
 from androguard.core.apk import APK  # noqa: E402
 
@@ -37,11 +39,13 @@ class ApkKimligi:
 
 def kimlik_cikar(apk_baytlari: bytes) -> ApkKimligi:
     apk = APK(apk_baytlari, raw=True)
-    abiler = sorted({
-        parca.split("/")[1]
-        for parca in apk.get_files()
-        if parca.startswith("lib/") and parca.count("/") >= 2 and parca.endswith(".so")
-    })
+    abiler = sorted(
+        {
+            parca.split("/")[1]
+            for parca in apk.get_files()
+            if parca.startswith("lib/") and parca.count("/") >= 2 and parca.endswith(".so")
+        }
+    )
     izinler = apk.get_permissions() or []
     return ApkKimligi(
         paket=apk.get_package() or "",
@@ -86,11 +90,12 @@ def _sertifika_parmak_izi(apk: APK) -> str:
             if der_listesi:
                 return hashlib.sha256(der_listesi[0]).hexdigest()
         except Exception:
+            log.debug("%s okunamadı", yontem, exc_info=True)
             continue
     try:
         sertler = apk.get_certificates()
         if sertler:
             return hashlib.sha256(sertler[0].dump()).hexdigest()
     except Exception:
-        pass
+        log.debug("sertifika okunamadı", exc_info=True)
     return ""

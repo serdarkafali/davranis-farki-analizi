@@ -14,6 +14,7 @@ Deneyler (her biri sonuclar/ klasörüne tablo ve grafik yazar):
   6) 6 sınıf: en kalabalık 5 aile + iyi huylu
   7) SHAP: hangi farklar karar verdiriyor
 """
+
 from __future__ import annotations
 
 import json
@@ -26,8 +27,15 @@ import pandas as pd
 from sklearn.base import clone
 from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score, precision_recall_curve,
-                             precision_score, recall_score, roc_auc_score)
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_recall_curve,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -42,31 +50,56 @@ TOHUM = 440
 
 def modeller() -> dict:
     m = {
-        "LojistikRegresyon": make_pipeline(StandardScaler(), LogisticRegression(max_iter=3000, C=0.5,
-                                                                               class_weight="balanced")),
-        "RandomForest": RandomForestClassifier(n_estimators=400, class_weight="balanced_subsample",
-                                               n_jobs=-1, random_state=TOHUM),
-        "ExtraTrees": ExtraTreesClassifier(n_estimators=400, class_weight="balanced", n_jobs=-1, random_state=TOHUM),
-        "HistGB": HistGradientBoostingClassifier(max_iter=300, learning_rate=0.06, class_weight="balanced",
-                                                 random_state=TOHUM),
+        "LojistikRegresyon": make_pipeline(
+            StandardScaler(), LogisticRegression(max_iter=3000, C=0.5, class_weight="balanced")
+        ),
+        "RandomForest": RandomForestClassifier(
+            n_estimators=400, class_weight="balanced_subsample", n_jobs=-1, random_state=TOHUM
+        ),
+        "ExtraTrees": ExtraTreesClassifier(
+            n_estimators=400, class_weight="balanced", n_jobs=-1, random_state=TOHUM
+        ),
+        "HistGB": HistGradientBoostingClassifier(
+            max_iter=300, learning_rate=0.06, class_weight="balanced", random_state=TOHUM
+        ),
     }
     try:
         from xgboost import XGBClassifier
-        m["XGBoost"] = XGBClassifier(n_estimators=400, max_depth=6, learning_rate=0.06, subsample=0.9,
-                                     colsample_bytree=0.7, eval_metric="logloss", n_jobs=-1, random_state=TOHUM)
+
+        m["XGBoost"] = XGBClassifier(
+            n_estimators=400,
+            max_depth=6,
+            learning_rate=0.06,
+            subsample=0.9,
+            colsample_bytree=0.7,
+            eval_metric="logloss",
+            n_jobs=-1,
+            random_state=TOHUM,
+        )
     except ImportError:
         pass
     try:
         from lightgbm import LGBMClassifier
-        m["LightGBM"] = LGBMClassifier(n_estimators=400, learning_rate=0.05, num_leaves=31, subsample=0.9,
-                                       colsample_bytree=0.7, class_weight="balanced", verbose=-1, random_state=TOHUM)
+
+        m["LightGBM"] = LGBMClassifier(
+            n_estimators=400,
+            learning_rate=0.05,
+            num_leaves=31,
+            subsample=0.9,
+            colsample_bytree=0.7,
+            class_weight="balanced",
+            verbose=-1,
+            random_state=TOHUM,
+        )
     except ImportError:
         pass
     return m
 
 
 def _katlamalar(y, gruplar, n=5):
-    return list(StratifiedGroupKFold(n_splits=n, shuffle=True, random_state=TOHUM).split(np.zeros(len(y)), y, gruplar))
+    return list(
+        StratifiedGroupKFold(n_splits=n, shuffle=True, random_state=TOHUM).split(np.zeros(len(y)), y, gruplar)
+    )
 
 
 def _kalibre(X: pd.DataFrame, egitim_idx, y) -> pd.DataFrame:
@@ -101,8 +134,14 @@ class Sonuc:
     olasiliklar: np.ndarray
 
 
-def ikili_degerlendir(X: pd.DataFrame, y: np.ndarray, gruplar: np.ndarray, model, esik_ayari: bool = True,
-                      kalibrasyon: bool = True) -> tuple[dict, np.ndarray, np.ndarray]:
+def ikili_degerlendir(
+    X: pd.DataFrame,
+    y: np.ndarray,
+    gruplar: np.ndarray,
+    model,
+    esik_ayari: bool = True,
+    kalibrasyon: bool = True,
+) -> tuple[dict, np.ndarray, np.ndarray]:
     tahmin = np.zeros(len(y), dtype=int)
     olas = np.zeros(len(y))
     for tr, te in _katlamalar(y, gruplar):
@@ -112,8 +151,10 @@ def ikili_degerlendir(X: pd.DataFrame, y: np.ndarray, gruplar: np.ndarray, model
         olas[te] = m.predict_proba(Xk.iloc[te])[:, 1]
         tahmin[te] = (olas[te] >= esik).astype(int)
     metr = {
-        "accuracy": accuracy_score(y, tahmin), "precision": precision_score(y, tahmin, zero_division=0),
-        "recall": recall_score(y, tahmin, zero_division=0), "f1": f1_score(y, tahmin, zero_division=0),
+        "accuracy": accuracy_score(y, tahmin),
+        "precision": precision_score(y, tahmin, zero_division=0),
+        "recall": recall_score(y, tahmin, zero_division=0),
+        "f1": f1_score(y, tahmin, zero_division=0),
         "roc_auc": roc_auc_score(y, olas) if len(set(y)) > 1 else float("nan"),
     }
     return metr, confusion_matrix(y, tahmin, labels=[0, 1]), olas
@@ -121,6 +162,7 @@ def ikili_degerlendir(X: pd.DataFrame, y: np.ndarray, gruplar: np.ndarray, model
 
 def _karisiklik_ciz(km: np.ndarray, etiketler: list[str], baslik: str, yol) -> None:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -130,8 +172,14 @@ def _karisiklik_ciz(km: np.ndarray, etiketler: list[str], baslik: str, yol) -> N
     ax.set_yticks(range(len(etiketler)), etiketler)
     for i in range(km.shape[0]):
         for j in range(km.shape[1]):
-            ax.text(j, i, int(km[i, j]), ha="center", va="center",
-                    color="white" if km[i, j] > km.max() / 2 else "black")
+            ax.text(
+                j,
+                i,
+                int(km[i, j]),
+                ha="center",
+                va="center",
+                color="white" if km[i, j] > km.max() / 2 else "black",
+            )
     ax.set_xlabel("Tahmin")
     ax.set_ylabel("Gerçek")
     ax.set_title(baslik)
@@ -149,23 +197,49 @@ def tum_deneyler(hizli: bool = False) -> None:
     y = v.meta["y"].to_numpy()
     g = v.meta["grup_id"].to_numpy()
     tum_modeller = modeller()
-    rapor: list[str] = [f"# Deney sonuçları\n\nAPK: {len(y)} (zararlı {y.sum()}, iyi huylu {len(y) - y.sum()}), "
-                        f"grup sayısı: {len(set(g))}, özellik/ortam: {v.XA.shape[1]}\n"]
+    rapor: list[str] = [
+        f"# Deney sonuçları\n\nAPK: {len(y)} (zararlı {y.sum()}, iyi huylu {len(y) - y.sum()}), "
+        f"grup sayısı: {len(set(g))}, özellik/ortam: {v.XA.shape[1]}\n"
+    ]
 
     # 1+2) Özellik kümesi x algoritma
     kumeler = ["A", "B", "A+B", "D", "A+D"]
-    model_adlari = ["RandomForest", "LightGBM" if "LightGBM" in tum_modeller else "HistGB"] if hizli else list(tum_modeller)
+    model_adlari = (
+        ["RandomForest", "LightGBM" if "LightGBM" in tum_modeller else "HistGB"]
+        if hizli
+        else list(tum_modeller)
+    )
     satirlar = []
     for kume in kumeler:
         X = v.kume(kume)
         for ad in model_adlari:
             metr, km, _ = ikili_degerlendir(X, y, g, tum_modeller[ad])
-            satirlar.append({"kume": kume, "model": ad, **{k: round(val, 4) for k, val in metr.items()},
-                             "TN": km[0, 0], "FP": km[0, 1], "FN": km[1, 0], "TP": km[1, 1]})
-            log.info("%-5s %-18s F1=%.4f Acc=%.4f AUC=%.4f", kume, ad, metr["f1"], metr["accuracy"], metr["roc_auc"])
+            satirlar.append(
+                {
+                    "kume": kume,
+                    "model": ad,
+                    **{k: round(val, 4) for k, val in metr.items()},
+                    "TN": km[0, 0],
+                    "FP": km[0, 1],
+                    "FN": km[1, 0],
+                    "TP": km[1, 1],
+                }
+            )
+            log.info(
+                "%-5s %-18s F1=%.4f Acc=%.4f AUC=%.4f",
+                kume,
+                ad,
+                metr["f1"],
+                metr["accuracy"],
+                metr["roc_auc"],
+            )
     tablo = pd.DataFrame(satirlar).sort_values(["kume", "f1"], ascending=[True, False])
     tablo.to_csv(cikti / "1_kume_model_karsilastirma.csv", index=False)
-    rapor += ["## 1) Özellik kümesi × algoritma (ikili: zararlı / iyi huylu)\n", tablo.to_markdown(index=False), ""]
+    rapor += [
+        "## 1) Özellik kümesi × algoritma (ikili: zararlı / iyi huylu)\n",
+        tablo.to_markdown(index=False),
+        "",
+    ]
 
     en_iyi = tablo.sort_values("f1", ascending=False).iloc[0]
     en_iyi_kume, en_iyi_model = en_iyi["kume"], en_iyi["model"]
@@ -173,7 +247,9 @@ def tum_deneyler(hizli: bool = False) -> None:
     rapor.append(f"**En iyi:** {en_iyi_kume} + {en_iyi_model} (F1={en_iyi['f1']})\n")
     X_best = v.kume(en_iyi_kume)
     metr, km, _ = ikili_degerlendir(X_best, y, g, model)
-    _karisiklik_ciz(km, ["iyi huylu", "zararlı"], f"{en_iyi_kume} + {en_iyi_model}", cikti / "karisiklik_ikili.png")
+    _karisiklik_ciz(
+        km, ["iyi huylu", "zararlı"], f"{en_iyi_kume} + {en_iyi_model}", cikti / "karisiklik_ikili.png"
+    )
 
     # 3+4) Eşik ayarı ve kalibrasyonun etkisi (A+D ve en iyi model üzerinde)
     X_ad = v.kume("A+D")
@@ -181,7 +257,9 @@ def tum_deneyler(hizli: bool = False) -> None:
     for esik in (False, True):
         for kal in (False, True):
             m, _, _ = ikili_degerlendir(X_ad, y, g, model, esik_ayari=esik, kalibrasyon=kal)
-            etki.append({"esik_ayari": esik, "fark_kalibrasyonu": kal, **{k: round(val, 4) for k, val in m.items()}})
+            etki.append(
+                {"esik_ayari": esik, "fark_kalibrasyonu": kal, **{k: round(val, 4) for k, val in m.items()}}
+            )
     etki_df = pd.DataFrame(etki)
     etki_df.to_csv(cikti / "2_esik_kalibrasyon.csv", index=False)
     rapor += ["## 2) Eşik ayarı ve fark kalibrasyonunun etkisi (A+D)\n", etki_df.to_markdown(index=False), ""]
@@ -192,13 +270,25 @@ def tum_deneyler(hizli: bool = False) -> None:
         gruplar = tuple(x for x in GRUPLAR if x != cikar)
         for kume in ("A", "A+D"):
             m, _, _ = ikili_degerlendir(v.kume(kume, gruplar), y, g, model)
-            abl.append({"cikarilan_grup": cikar or "(hiçbiri)", "kume": kume, **{k: round(val, 4) for k, val in m.items()}})
+            abl.append(
+                {
+                    "cikarilan_grup": cikar or "(hiçbiri)",
+                    "kume": kume,
+                    **{k: round(val, 4) for k, val in m.items()},
+                }
+            )
     for tek in GRUPLAR:
         m, _, _ = ikili_degerlendir(v.kume("D", (tek,)), y, g, model)
-        abl.append({"cikarilan_grup": f"sadece {tek}", "kume": "D", **{k: round(val, 4) for k, val in m.items()}})
+        abl.append(
+            {"cikarilan_grup": f"sadece {tek}", "kume": "D", **{k: round(val, 4) for k, val in m.items()}}
+        )
     abl_df = pd.DataFrame(abl)
     abl_df.to_csv(cikti / "3_ablation.csv", index=False)
-    rapor += ["## 3) Ablation (sc=sistem çağrısı, api=Frida API+kontrol, ag=ağ)\n", abl_df.to_markdown(index=False), ""]
+    rapor += [
+        "## 3) Ablation (sc=sistem çağrısı, api=Frida API+kontrol, ag=ağ)\n",
+        abl_df.to_markdown(index=False),
+        "",
+    ]
 
     # 6) 6 sınıf
     rapor += cok_sinif(v, model, cikti)
@@ -233,14 +323,24 @@ def cok_sinif(v: Veri, model, cikti) -> list[str]:
         tahmin[te] = m.fit(Xk.iloc[tr], y[tr]).predict(Xk.iloc[te]).astype(int).ravel()
     km = confusion_matrix(y, tahmin, labels=range(len(siniflar)))
     _karisiklik_ciz(km, siniflar, "6 sınıf (5 aile + iyi huylu)", cikti / "karisiklik_6sinif.png")
-    metr = {"accuracy": accuracy_score(y, tahmin), "precision_macro": precision_score(y, tahmin, average="macro", zero_division=0),
-            "recall_macro": recall_score(y, tahmin, average="macro", zero_division=0),
-            "f1_macro": f1_score(y, tahmin, average="macro", zero_division=0)}
+    metr = {
+        "accuracy": accuracy_score(y, tahmin),
+        "precision_macro": precision_score(y, tahmin, average="macro", zero_division=0),
+        "recall_macro": recall_score(y, tahmin, average="macro", zero_division=0),
+        "f1_macro": f1_score(y, tahmin, average="macro", zero_division=0),
+    }
     sinif_f1 = f1_score(y, tahmin, average=None, labels=range(len(siniflar)), zero_division=0)
-    df = pd.DataFrame({"sinif": siniflar, "f1": np.round(sinif_f1, 4), "ornek": np.bincount(y, minlength=len(siniflar))})
+    df = pd.DataFrame(
+        {"sinif": siniflar, "f1": np.round(sinif_f1, 4), "ornek": np.bincount(y, minlength=len(siniflar))}
+    )
     df.to_csv(cikti / "4_cok_sinif.csv", index=False)
-    return ["## 4) 6 sınıflı sınıflandırma (A+D)\n", json.dumps({k: round(x, 4) for k, x in metr.items()}), "",
-            df.to_markdown(index=False), ""]
+    return [
+        "## 4) 6 sınıflı sınıflandırma (A+D)\n",
+        json.dumps({k: round(x, 4) for k, x in metr.items()}),
+        "",
+        df.to_markdown(index=False),
+        "",
+    ]
 
 
 def ortam_dedektoru(v: Veri, cikti) -> list[str]:
@@ -258,11 +358,18 @@ def ortam_dedektoru(v: Veri, cikti) -> list[str]:
     for tr, te in _katlamalar(y, g):
         tahmin[te] = clone(rf).fit(X.iloc[tr], y[tr]).predict(X.iloc[te])
     acc = accuracy_score(y, tahmin)
-    onem = pd.Series(clone(rf).fit(X, y).feature_importances_, index=X.columns).sort_values(ascending=False).head(20)
+    onem = (
+        pd.Series(clone(rf).fit(X, y).feature_importances_, index=X.columns)
+        .sort_values(ascending=False)
+        .head(20)
+    )
     onem.to_csv(cikti / "5_ortam_dedektoru_ozellikler.csv", header=["onem"])
-    return ["## 5) Ortam dedektörü (sadece iyi huylular: A mı B mi?)\n",
-            f"Doğruluk: **{acc:.3f}** (0.5 = iki ortam ayırt edilemiyor). Ortamı en çok ele veren özellikler:\n",
-            onem.round(4).to_frame("onem").to_markdown(), ""]
+    return [
+        "## 5) Ortam dedektörü (sadece iyi huylular: A mı B mi?)\n",
+        f"Doğruluk: **{acc:.3f}** (0.5 = iki ortam ayırt edilemiyor). Ortamı en çok ele veren özellikler:\n",
+        onem.round(4).to_frame("onem").to_markdown(),
+        "",
+    ]
 
 
 def saklanma_analizi(v: Veri, cikti) -> list[str]:
@@ -276,20 +383,35 @@ def saklanma_analizi(v: Veri, cikti) -> list[str]:
     asan = (D[hassas].abs() > esik + 1e-9).sum(axis=1)
     sadece_b = ((v.XA[hassas] == 0) & (v.XB[hassas] > 0)).sum(axis=1)
     kontrol_cols = [c for c in v.XA.columns if c.startswith("kontrol_")]
-    kontrol_var = (v.XA[kontrol_cols].sum(axis=1) + v.XB[kontrol_cols].sum(axis=1)) > 0 if kontrol_cols else pd.Series(False, index=v.XA.index)
+    kontrol_var = (
+        (v.XA[kontrol_cols].sum(axis=1) + v.XB[kontrol_cols].sum(axis=1)) > 0
+        if kontrol_cols
+        else pd.Series(False, index=v.XA.index)
+    )
     df = v.meta[["sha256", "etiket", "aile"]].copy()
     df["saklanma_skoru"] = asan.values
     df["sadece_B_de_hassas_api"] = sadece_b.values
     df["ortam_kontrolu_yapti"] = kontrol_var.values.astype(int)
     df.to_csv(cikti / "6_saklanma_apk.csv", index=False)
-    ozet = df.groupby("aile").agg(n=("sha256", "size"), ort_skor=("saklanma_skoru", "mean"),
-                                  supheli_orani=("saklanma_skoru", lambda s: (s > 0).mean()),
-                                  ortam_kontrolu_orani=("ortam_kontrolu_yapti", "mean"),
-                                  ort_sadece_B=("sadece_B_de_hassas_api", "mean")).round(3).sort_values("n", ascending=False)
+    ozet = (
+        df.groupby("aile")
+        .agg(
+            n=("sha256", "size"),
+            ort_skor=("saklanma_skoru", "mean"),
+            supheli_orani=("saklanma_skoru", lambda s: (s > 0).mean()),
+            ortam_kontrolu_orani=("ortam_kontrolu_yapti", "mean"),
+            ort_sadece_B=("sadece_B_de_hassas_api", "mean"),
+        )
+        .round(3)
+        .sort_values("n", ascending=False)
+    )
     ozet.to_csv(cikti / "6_saklanma_aile.csv")
-    return ["## 6) Saklanma analizi (iyi huylu %95 dilimine göre)\n",
-            "İyi huylularda şüpheli oranı tanım gereği ~%5 olmalı; zararlı aileler bunun belirgin üstündeyse saklanma işareti.\n",
-            ozet.head(20).to_markdown(), ""]
+    return [
+        "## 6) Saklanma analizi (iyi huylu %95 dilimine göre)\n",
+        "İyi huylularda şüpheli oranı tanım gereği ~%5 olmalı; zararlı aileler bunun belirgin üstündeyse saklanma işareti.\n",
+        ozet.head(20).to_markdown(),
+        "",
+    ]
 
 
 def ag_dogrulama(v: Veri, cikti) -> list[str]:
@@ -301,23 +423,42 @@ def ag_dogrulama(v: Veri, cikti) -> list[str]:
     for c in ag:
         for etiket, m in (("iyi", v.meta.y == 0), ("zararli", v.meta.y == 1)):
             d = v.D.loc[m.to_numpy(), c]
-            satir.append({"ozellik": c, "grup": etiket, "ort_mutlak_fark": round(d.abs().mean(), 4),
-                          "fark_sifir_orani": round((d.abs() < 1e-9).mean(), 3),
-                          "A_ort": round(v.XA.loc[m.to_numpy(), c].mean(), 3), "B_ort": round(v.XB.loc[m.to_numpy(), c].mean(), 3)})
+            satir.append(
+                {
+                    "ozellik": c,
+                    "grup": etiket,
+                    "ort_mutlak_fark": round(d.abs().mean(), 4),
+                    "fark_sifir_orani": round((d.abs() < 1e-9).mean(), 3),
+                    "A_ort": round(v.XA.loc[m.to_numpy(), c].mean(), 3),
+                    "B_ort": round(v.XB.loc[m.to_numpy(), c].mean(), 3),
+                }
+            )
     df = pd.DataFrame(satir)
     df.to_csv(cikti / "7_ag_dogrulama.csv", index=False)
-    return ["## 7) Ağ özelliklerinin doğrulanması\n",
-            "İyi huylularda `fark_sifir_orani` yüksek ve `ort_mutlak_fark` düşükse ağ vektörleri ortamdan bağımsız, güvenilir.\n",
-            df.to_markdown(index=False), ""]
+    return [
+        "## 7) Ağ özelliklerinin doğrulanması\n",
+        "İyi huylularda `fark_sifir_orani` yüksek ve `ort_mutlak_fark` düşükse ağ vektörleri ortamdan bağımsız, güvenilir.\n",
+        df.to_markdown(index=False),
+        "",
+    ]
 
 
 def kaynak_kullanimi(cikti) -> list[str]:
     from .veri import kosulari_oku
+
     df = kosulari_oku(durumlar=("basarili", "eksik"))
     if df.empty:
         return []
-    oz = df.groupby("ortam").agg(kosu=("sha256", "size"), cpu_ort=("cpu_ort", "mean"),
-                                 ram_maks_mb=("ram_maks_mb", "mean"), sure_sn=("sure_sn", "mean")).round(1)
+    oz = (
+        df.groupby("ortam")
+        .agg(
+            kosu=("sha256", "size"),
+            cpu_ort=("cpu_ort", "mean"),
+            ram_maks_mb=("ram_maks_mb", "mean"),
+            sure_sn=("sure_sn", "mean"),
+        )
+        .round(1)
+    )
     oz.to_csv(cikti / "8_kaynak.csv")
     return ["## 8) Kaynak kullanımı (emülatör süreci, host tarafı)\n", oz.to_markdown(), ""]
 
@@ -325,12 +466,17 @@ def kaynak_kullanimi(cikti) -> list[str]:
 def shap_analizi(X: pd.DataFrame, y, model, cikti, kume: str) -> list[str]:
     try:
         import matplotlib
+
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         import shap
     except ImportError:
         return ["## 9) SHAP\n", "shap kurulu değil.", ""]
-    agac = model if not hasattr(model, "steps") else RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=TOHUM)
+    agac = (
+        model
+        if not hasattr(model, "steps")
+        else RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=TOHUM)
+    )
     m = clone(agac).fit(X, y)
     ornek = X.sample(min(400, len(X)), random_state=TOHUM)
     try:
@@ -350,8 +496,12 @@ def shap_analizi(X: pd.DataFrame, y, model, cikti, kume: str) -> list[str]:
     onem = pd.Series(np.abs(degerler).mean(axis=0), index=ornek.columns).sort_values(ascending=False).head(20)
     onem.to_csv(cikti / "9_shap_onem.csv", header=["ort_mutlak_shap"])
     d_payi = onem[[c for c in onem.index if c.startswith("D__")]].sum() / max(onem.sum(), 1e-9)
-    return ["## 9) SHAP (en etkili 20 özellik)\n", f"İlk 20 içinde fark (D__) özelliklerinin payı: **{d_payi:.1%}**\n",
-            onem.round(4).to_frame("ort_mutlak_shap").to_markdown(), ""]
+    return [
+        "## 9) SHAP (en etkili 20 özellik)\n",
+        f"İlk 20 içinde fark (D__) özelliklerinin payı: **{d_payi:.1%}**\n",
+        onem.round(4).to_frame("ort_mutlak_shap").to_markdown(),
+        "",
+    ]
 
 
 # ------------------------------------------------------------------------------------------
@@ -371,8 +521,15 @@ def sure_deneyi() -> None:
             continue
         for kume in ("A", "A+D"):
             m, _, _ = ikili_degerlendir(v.kume(kume), y, g, model)
-            satir.append({"sure": ad, "kume": kume, "n": len(y), **{k: round(x, 4) for k, x in m.items()},
-                          "ort_mutlak_fark": round(v.D.abs().mean().mean(), 4)})
+            satir.append(
+                {
+                    "sure": ad,
+                    "kume": kume,
+                    "n": len(y),
+                    **{k: round(x, 4) for k, x in m.items()},
+                    "ort_mutlak_fark": round(v.D.abs().mean().mean(), 4),
+                }
+            )
     df = pd.DataFrame(satir)
     df.to_csv(ay.sonuc_dir / "10_sure_deneyi.csv", index=False)
     print(df.to_markdown(index=False))
@@ -382,6 +539,7 @@ def tekrarlanabilirlik() -> None:
     """Aynı APK aynı ortamda birden çok kez: doğal (rastlantısal) fark ne kadar?
     Karşılaştırma: tekrar-içi değişim vs A-B farkı. A-B farkı doğal değişimden belirgin büyük olmalı."""
     from .veri import kosulari_oku
+
     ay = ayarlar()
     df = pd.concat([kosulari_oku(tekrar=t) for t in range(0, 6)], ignore_index=True)
     sayim = df.groupby(["sha256", "ortam"]).size()
@@ -397,9 +555,16 @@ def tekrarlanabilirlik() -> None:
         for ad, tablo in (("sc", sc), ("api+ag", api)):
             if tablo.empty:
                 continue
-            l = np.log1p(tablo)
-            satir.append({"sha256": sha[:12], "ortam": ortam, "grup": ad, "tekrar": len(alt),
-                          "tekrar_ici_ort_std": round(float(l.std().mean()), 4)})
+            logtablo = np.log1p(tablo)
+            satir.append(
+                {
+                    "sha256": sha[:12],
+                    "ortam": ortam,
+                    "grup": ad,
+                    "tekrar": len(alt),
+                    "tekrar_ici_ort_std": round(float(logtablo.std().mean()), 4),
+                }
+            )
     df_t = pd.DataFrame(satir)
     df_t.to_csv(ay.sonuc_dir / "11_tekrarlanabilirlik.csv", index=False)
     print(df_t.groupby(["ortam", "grup"])["tekrar_ici_ort_std"].describe().round(4).to_markdown())

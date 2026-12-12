@@ -12,13 +12,15 @@ destekleyicidir ve sadece analiz zaman aralığıyla kesilir.
 
 Zaman kesitleri: 60 sn ve tam süre (180/300) için ayrı sayımlar tutulur (süre deneyi için).
 """
+
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import logging
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -72,8 +74,10 @@ def strace_ozellik(yol: Path, sure: int) -> dict:
                 bigram[f"{onceki}>{ad}"] += 1
             son_cagri[pid] = ad
     return {
-        "sc": dict(sayim), "sc_hata": dict(hatalar.most_common(150)),
-        "sc_bi": dict(bigram.most_common(BIGRAM_UST)), "sc_toplam": satir_sayisi,
+        "sc": dict(sayim),
+        "sc_hata": dict(hatalar.most_common(150)),
+        "sc_bi": dict(bigram.most_common(BIGRAM_UST)),
+        "sc_toplam": satir_sayisi,
         "sc_kesit": {str(k): dict(v) for k, v in kesit.items()},
     }
 
@@ -113,10 +117,8 @@ def frida_ozellik(yol: Path, baslangic: float, sure: int) -> dict:
                     ag["url_host"].add(m.group(1).lower() if m else d)
                     ag_sayi["url"] += 1
                 elif a == "gonderilen_bayt":
-                    try:
+                    with contextlib.suppress(ValueError):
                         ag_sayi["bayt"] += int(d)
-                    except ValueError:
-                        pass
                     ag_sayi["gonderim"] += 1
                 anahtar = f"ag_{a}"
             if anahtar:
@@ -124,10 +126,18 @@ def frida_ozellik(yol: Path, baslangic: float, sure: int) -> dict:
                     if gecen <= kk:
                         cnt[anahtar] += 1
     return {
-        "api": dict(api), "kontrol": dict(kontrol),
-        "ag": {"dns_sayi": ag_sayi["dns"], "dns_tekil": len(ag["dns"]), "connect_sayi": ag_sayi["connect"],
-               "connect_tekil": len(ag["conn"]), "url_sayi": ag_sayi["url"], "url_host_tekil": len(ag["url_host"]),
-               "gonderim_sayi": ag_sayi["gonderim"], "gonderilen_bayt": ag_sayi["bayt"]},
+        "api": dict(api),
+        "kontrol": dict(kontrol),
+        "ag": {
+            "dns_sayi": ag_sayi["dns"],
+            "dns_tekil": len(ag["dns"]),
+            "connect_sayi": ag_sayi["connect"],
+            "connect_tekil": len(ag["conn"]),
+            "url_sayi": ag_sayi["url"],
+            "url_host_tekil": len(ag["url_host"]),
+            "gonderim_sayi": ag_sayi["gonderim"],
+            "gonderilen_bayt": ag_sayi["bayt"],
+        },
         "ag_dns_listesi": sorted(ag["dns"])[:200],
         "frida_kesit": {str(k): dict(v) for k, v in kesit.items()},
     }
@@ -157,7 +167,7 @@ def pcap_ozellik(pcap: Path, baslangic: float, bitis: float) -> dict:
                     ip = eth.data
                     if not isinstance(ip, dpkt.ip.IP):
                         continue
-                except Exception:
+                except Exception:  # noqa: S112  (bozuk paket: atla, sayma)
                     continue
                 paket += 1
                 bayt += len(ham)
@@ -169,12 +179,14 @@ def pcap_ozellik(pcap: Path, baslangic: float, bitis: float) -> dict:
                         try:
                             for q in dpkt.dns.DNS(l4.data).qd:
                                 dns.add(q.name.lower())
-                        except Exception:
+                        except Exception:  # noqa: S110  (bozuk DNS paketi: yok say)
                             pass
     except (ValueError, dpkt.dpkt.NeedData):
         pass  # emülatör hâlâ yazıyorsa son paket yarım olabilir
-    return {"pcap": {"paket": paket, "bayt": bayt, "akis": len(akislar), "hedef_port_tekil": len(portlar)},
-            "pcap_dns_listesi": sorted(dns)[:200]}
+    return {
+        "pcap": {"paket": paket, "bayt": bayt, "akis": len(akislar), "hedef_port_tekil": len(portlar)},
+        "pcap_dns_listesi": sorted(dns)[:200],
+    }
 
 
 def kosu_ozellik(ham_dizin: str) -> dict:
