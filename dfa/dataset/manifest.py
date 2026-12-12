@@ -8,33 +8,35 @@ Hocanin 10. maddesi (iliskili APK'lar train/test'e dagilmasin) icin `paket`,
 `sertifika_sha256` ve `aile` alanlarini simdiden tutuyoruz; model asamasinda
 gruplama bu alanlarla yapilacak.
 """
+
 from __future__ import annotations
 
 import csv
 import threading
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
+from typing import Any
 
 
 @dataclass
 class ManifestSatiri:
     sha256: str
-    etiket: str                 # "zararli" | "iyi"
-    aile: str                   # zararlilar icin MalwareBazaar "signature", iyiler icin "benign"
-    kaynak: str                 # "malwarebazaar" | "fdroid"
-    dosya: str                  # data klasorune gore goreli yol
+    etiket: str  # "zararli" | "iyi"
+    aile: str  # zararlilar icin MalwareBazaar "signature", iyiler icin "benign"
+    kaynak: str  # "malwarebazaar" | "fdroid"
+    dosya: str  # data klasorune gore goreli yol
     boyut: int
     paket: str = ""
     min_sdk: int = 0
     target_sdk: int = 0
-    abiler: str = ""            # "arm64-v8a;x86_64" gibi; bos = native kod yok
+    abiler: str = ""  # "arm64-v8a;x86_64" gibi; bos = native kod yok
     sertifika_sha256: str = ""
     izin_sayisi: int = 0
-    internet_izni: int = 0      # 1/0 - ag davranisi bekleyebilir miyiz?
-    uyumlu: int = 0             # emulatorde calisabilir mi (SDK + ABI kontrolu)
+    internet_izni: int = 0  # 1/0 - ag davranisi bekleyebilir miyiz?
+    uyumlu: int = 0  # emulatorde calisabilir mi (SDK + ABI kontrolu)
     uyumsuzluk_nedeni: str = ""
     ilk_gorulme: str = ""
-    kategori: str = ""          # iyi huylular icin F-Droid kategorisi
+    kategori: str = ""  # iyi huylular icin F-Droid kategorisi
 
 
 ALANLAR = [f.name for f in fields(ManifestSatiri)]
@@ -88,7 +90,8 @@ class Manifest:
 
 def _satirdan(r: dict[str, str]) -> ManifestSatiri:
     tamsayi = {"boyut", "min_sdk", "target_sdk", "izin_sayisi", "internet_izni", "uyumlu"}
-    return ManifestSatiri(**{k: (int(v or 0) if k in tamsayi else v) for k, v in r.items() if k in ALANLAR})
+    alanlar: dict[str, Any] = {k: (int(v or 0) if k in tamsayi else v) for k, v in r.items() if k in ALANLAR}
+    return ManifestSatiri(**alanlar)
 
 
 class BasarisizKaydi:

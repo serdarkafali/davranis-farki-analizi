@@ -4,6 +4,7 @@ Grup: aynı paket adını VEYA aynı imza sertifikasını paylaşan APK'lar tek 
 (birleşim-bul / union-find). Model aşamasında GroupKFold bu grupları bölmez; böylece
 aynı uygulamanın farklı sürümleri ya da aynı geliştiricinin uygulamaları train ve test'e dağılmaz.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -45,17 +46,30 @@ def manifesti_yukle() -> tuple[int, int]:
     with oturum() as ses:
         mevcut = set(ses.scalars(select(Apk.sha256)).all())
         for s in satirlar:
-            grup = hashlib.sha1(bb.bul("sha:" + s.sha256).encode()).hexdigest()[:16]
+            grup = hashlib.sha1(bb.bul("sha:" + s.sha256).encode(), usedforsecurity=False).hexdigest()[:16]
             if s.sha256 in mevcut:
-                ses.get(Apk, s.sha256).grup_id = grup
+                kayit = ses.get(Apk, s.sha256)
+                if kayit is not None:
+                    kayit.grup_id = grup
                 continue
-            ses.add(Apk(
-                sha256=s.sha256, etiket=s.etiket, aile=s.aile, kaynak=s.kaynak, dosya=s.dosya,
-                paket=s.paket, sertifika_sha256=s.sertifika_sha256, grup_id=grup, min_sdk=s.min_sdk,
-                target_sdk=s.target_sdk, abiler=s.abiler, internet_izni=bool(s.internet_izni),
-                # öncelik: SHA'dan türetilmiş sözde-rastgele sıra -> iyi/zararlı karışık işlenir,
-                # yarıda kalsak bile elimizdeki örneklem dengeli olur
-                oncelik=int(s.sha256[8:20], 16),
-            ))
+            ses.add(
+                Apk(
+                    sha256=s.sha256,
+                    etiket=s.etiket,
+                    aile=s.aile,
+                    kaynak=s.kaynak,
+                    dosya=s.dosya,
+                    paket=s.paket,
+                    sertifika_sha256=s.sertifika_sha256,
+                    grup_id=grup,
+                    min_sdk=s.min_sdk,
+                    target_sdk=s.target_sdk,
+                    abiler=s.abiler,
+                    internet_izni=bool(s.internet_izni),
+                    # öncelik: SHA'dan türetilmiş sözde-rastgele sıra -> iyi/zararlı karışık işlenir,
+                    # yarıda kalsak bile elimizdeki örneklem dengeli olur
+                    oncelik=int(s.sha256[8:20], 16),
+                )
+            )
             yeni += 1
     return yeni, len(satirlar)

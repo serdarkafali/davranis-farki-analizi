@@ -9,6 +9,7 @@ log ölçeği: sayımlar 0..10^6 arası değişiyor; farkın birkaç çok sık �
 Ağ arka plan gürültüsü: pcap DNS listesinde koşuların büyük çoğunluğunda görünen alan adları
 (Google servisleri vb.) "arka plan" sayılır ve uygulamanın DNS sayımından çıkarılır.
 """
+
 from __future__ import annotations
 
 import logging
@@ -28,7 +29,7 @@ GRUPLAR = ("sc", "api", "ag")  # ablation grupları
 
 @dataclass
 class Veri:
-    meta: pd.DataFrame          # sha256, etiket, aile, grup_id, y (0/1)
+    meta: pd.DataFrame  # sha256, etiket, aile, grup_id, y (0/1)
     XA: pd.DataFrame
     XB: pd.DataFrame
     sutun_grubu: dict[str, str]  # sütun -> sc | api | ag
@@ -40,8 +41,11 @@ class Veri:
     def kume(self, ad: str, gruplar: tuple[str, ...] = GRUPLAR) -> pd.DataFrame:
         """Özellik kümeleri: A | B | A+B | D | A+D (önerilen) | A+B+D"""
         sutunlar = [c for c in self.XA.columns if self.sutun_grubu[c] in gruplar]
-        par = {"A": self.XA[sutunlar].add_prefix("A__"), "B": self.XB[sutunlar].add_prefix("B__"),
-               "D": self.D[sutunlar].add_prefix("D__")}
+        par = {
+            "A": self.XA[sutunlar].add_prefix("A__"),
+            "B": self.XB[sutunlar].add_prefix("B__"),
+            "D": self.D[sutunlar].add_prefix("D__"),
+        }
         return pd.concat([par[p] for p in ad.split("+")], axis=1)
 
 
@@ -61,7 +65,7 @@ def _duzlestir(o: dict, arka_plan: set[str], kesit: str | None, bigramlar: set[s
         for ad, n in (o.get("sc_kesit", {}).get(kesit) or {}).items():
             v[f"sc_{ad}"] = n
         for ad, n in (o.get("frida_kesit", {}).get(kesit) or {}).items():
-            v[ad if ad.startswith("ag_") else ad] = n
+            v[ad] = n
         return v
     for ad, n in (o.get("sc") or {}).items():
         v[f"sc_{ad}"] = n
@@ -118,16 +122,31 @@ def veri_kur(tekrar: int = 0, sure: int = 180, kesit: str | None = None, min_bel
     # çok nadir sütunları at (gürültü)
     belge = (X > 0).sum()
     X = X.loc[:, belge >= min_belge]
-    X = np.log1p(X.clip(lower=0))
+    X = pd.DataFrame(np.log1p(X.clip(lower=0)), index=X.index, columns=X.columns)
     X.index = pd.MultiIndex.from_arrays([df["sha256"], df["ortam"]])
-    A = X.xs("A", level=1)
-    B = X.xs("B", level=1)
+    A = pd.DataFrame(X.xs("A", level=1))
+    B = pd.DataFrame(X.xs("B", level=1))
     ortak = A.index.intersection(B.index)  # iki ortamda da başarılı olan APK'lar
     A, B = A.loc[ortak].sort_index(), B.loc[ortak].sort_index()
-    meta = (df.drop_duplicates("sha256").set_index("sha256").loc[ortak, ["etiket", "aile", "grup_id"]]
-            .sort_index().reset_index())
+    meta = (
+        df.drop_duplicates("sha256")
+        .set_index("sha256")
+        .loc[ortak, ["etiket", "aile", "grup_id"]]
+        .sort_index()
+        .reset_index()
+    )
     meta["y"] = (meta["etiket"] == "zararli").astype(int)
-    log.info("Model verisi: %d APK (%d zararlı, %d iyi), %d özellik, arka plan alan adı: %d",
-             len(meta), meta.y.sum(), (1 - meta.y).sum(), A.shape[1], len(arka_plan))
-    return Veri(meta=meta, XA=A.reset_index(drop=True), XB=B.reset_index(drop=True),
-                sutun_grubu={c: _grup(c) for c in A.columns})
+    log.info(
+        "Model verisi: %d APK (%d zararlı, %d iyi), %d özellik, arka plan alan adı: %d",
+        len(meta),
+        meta.y.sum(),
+        (1 - meta.y).sum(),
+        A.shape[1],
+        len(arka_plan),
+    )
+    return Veri(
+        meta=meta,
+        XA=A.reset_index(drop=True),
+        XB=B.reset_index(drop=True),
+        sutun_grubu={c: _grup(c) for c in A.columns},
+    )

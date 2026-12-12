@@ -3,6 +3,7 @@
 Ayarlar tek yerden okunur: önce ortam değişkenleri, sonra .env dosyası.
 Kodun geri kalanı ayarlara hep `ayarlar()` üzerinden ulaşır.
 """
+
 from __future__ import annotations
 
 import os
@@ -38,11 +39,11 @@ class Ayarlar:
     hedef_iyi: int
     # --- Veritabanı / backend ---
     database_url: str
-    apk_kaynak_url: str          # boşsa APK'lar yerel data klasöründen okunur
+    apk_kaynak_url: str  # boşsa APK'lar yerel data klasöründen okunur
     # --- Emülatör ---
     android_sdk: Path
     avd_adi: str
-    avd_home: Path               # AVD'lerin duracağı klasör (C: dolmasın diye proje diskinde)
+    avd_home: Path  # AVD'lerin duracağı klasör (C: dolmasın diye proje diskinde)
     sistem_imaji: str
     cift_sayisi: int
     emu_ram_mb: int
@@ -50,11 +51,11 @@ class Ayarlar:
     pencereli: bool
     dns_sunucu: str
     frida_server: Path
-    strace_yolu: str             # cihazda strace yoksa push edilecek yerel dosya (boş = cihazdakini kullan)
+    strace_yolu: str  # cihazda strace yoksa push edilecek yerel dosya (boş = cihazdakini kullan)
     # --- Analiz ---
     analiz_suresi: int
     monkey_throttle_ms: int
-    parca: str                   # "0/1" = hepsi; "1/3" = 3 makineden 2.'si (SHA tabanlı bölme)
+    parca: str  # "0/1" = hepsi; "1/3" = 3 makineden 2.'si (SHA tabanlı bölme)
     worker_adi: str
 
     # Türetilen klasörler

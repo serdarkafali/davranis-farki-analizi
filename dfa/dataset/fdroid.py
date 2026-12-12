@@ -11,6 +11,7 @@ Secim kurallari:
     gosterebilmek icin ag kullanan uygulamalara ihtiyacimiz var
   - Kategoriler arasi donusumlu secim (tek turde uygulama yigilmasin)
 """
+
 from __future__ import annotations
 
 import json
@@ -72,16 +73,22 @@ def adaylari_cikar(indeks: dict, emu_api: int) -> list[FdroidAday]:
             continue
         izinler = {p.get("name") for p in man.get("usesPermission", []) if isinstance(p, dict)}
         kategoriler = (bilgi.get("metadata") or {}).get("categories") or ["Diger"]
-        adaylar.append(FdroidAday(
-            paket=paket, sha256=dosya["sha256"].lower(), url=REPO + dosya["name"], boyut=boyut,
-            kategori=kategoriler[0], internet="android.permission.INTERNET" in izinler,
-        ))
+        adaylar.append(
+            FdroidAday(
+                paket=paket,
+                sha256=dosya["sha256"].lower(),
+                url=REPO + dosya["name"],
+                boyut=boyut,
+                kategori=kategoriler[0],
+                internet="android.permission.INTERNET" in izinler,
+            )
+        )
     return adaylar
 
 
 def dengeli_sirala(adaylar: list[FdroidAday], tohum: int = 440) -> list[FdroidAday]:
     """Internet izni olanlar once, kategoriler donusumlu, sabit tohumla karistirilmis (tekrarlanabilir)."""
-    rnd = random.Random(tohum)
+    rnd = random.Random(tohum)  # noqa: S311  (kriptografik değil, tekrarlanabilir karıştırma)
     gruplar: dict[str, list[FdroidAday]] = defaultdict(list)
     for a in adaylar:
         gruplar[a.kategori].append(a)
@@ -94,12 +101,19 @@ def dengeli_sirala(adaylar: list[FdroidAday], tohum: int = 440) -> list[FdroidAd
 def topla(ay: Ayarlar, hedef: int, is_parcacigi: int = 6) -> None:
     manifest = Manifest(ay.manifest_yolu)
     basarisiz = BasarisizKaydi(ay.basarisiz_indirme_yolu)
-    http = httpx.Client(timeout=httpx.Timeout(180.0, connect=20.0), follow_redirects=True,
-                        headers={"User-Agent": "BMT440-DavranisFarki/1.0"})
+    http = httpx.Client(
+        timeout=httpx.Timeout(180.0, connect=20.0),
+        follow_redirects=True,
+        headers={"User-Agent": "BMT440-DavranisFarki/1.0"},
+    )
     adaylar = adaylari_cikar(indeks_yukle(ay, http), ay.emu_api_level)
     sira = [a for a in dengeli_sirala(adaylar) if not manifest.var_mi(a.sha256)]
-    log.info("F-Droid: %d uygun aday. Mevcut uyumlu iyi huylu: %d / hedef %d",
-             len(adaylar), manifest.uyumlu_sayisi("iyi"), hedef)
+    log.info(
+        "F-Droid: %d uygun aday. Mevcut uyumlu iyi huylu: %d / hedef %d",
+        len(adaylar),
+        manifest.uyumlu_sayisi("iyi"),
+        hedef,
+    )
 
     def isle(a: FdroidAday) -> str:
         try:
@@ -112,14 +126,26 @@ def topla(ay: Ayarlar, hedef: int, is_parcacigi: int = 6) -> None:
             ok, neden = uyumluluk(kimlik, ay.emu_api_level, ay.emu_arm_translation)
             yol = ay.ham_iyi_dir / f"{a.sha256}.apk"
             yol.write_bytes(apk)
-            manifest.ekle(ManifestSatiri(
-                sha256=a.sha256, etiket="iyi", aile="benign", kaynak="fdroid",
-                dosya=str(yol.relative_to(ay.data_dir)), boyut=len(apk),
-                paket=kimlik.paket or a.paket, min_sdk=kimlik.min_sdk, target_sdk=kimlik.target_sdk,
-                abiler=";".join(kimlik.abiler), sertifika_sha256=kimlik.sertifika_sha256,
-                izin_sayisi=kimlik.izin_sayisi, internet_izni=int(kimlik.internet_izni),
-                uyumlu=int(ok), uyumsuzluk_nedeni=neden, kategori=a.kategori,
-            ))
+            manifest.ekle(
+                ManifestSatiri(
+                    sha256=a.sha256,
+                    etiket="iyi",
+                    aile="benign",
+                    kaynak="fdroid",
+                    dosya=str(yol.relative_to(ay.data_dir)),
+                    boyut=len(apk),
+                    paket=kimlik.paket or a.paket,
+                    min_sdk=kimlik.min_sdk,
+                    target_sdk=kimlik.target_sdk,
+                    abiler=";".join(kimlik.abiler),
+                    sertifika_sha256=kimlik.sertifika_sha256,
+                    izin_sayisi=kimlik.izin_sayisi,
+                    internet_izni=int(kimlik.internet_izni),
+                    uyumlu=int(ok),
+                    uyumsuzluk_nedeni=neden,
+                    kategori=a.kategori,
+                )
+            )
             return "uyumlu" if ok else "uyumsuz"
         except Exception as e:
             basarisiz.ekle(a.sha256, "fdroid", f"{type(e).__name__}: {e}")
