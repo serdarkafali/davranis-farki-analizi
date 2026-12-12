@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import text
 
+from ..dataset.families import normalize_families
 from ..db.oturum import motor
 
 log = logging.getLogger(__name__)
@@ -29,7 +30,7 @@ GRUPLAR = ("sc", "api", "ag")  # ablation grupları
 
 @dataclass
 class Veri:
-    meta: pd.DataFrame  # sha256, etiket, aile, grup_id, y (0/1)
+    meta: pd.DataFrame  # sha256, etiket, aile, grup_id, paket, worker, y (0/1)
     XA: pd.DataFrame
     XB: pd.DataFrame
     sutun_grubu: dict[str, str]  # sütun -> sc | api | ag
@@ -37,6 +38,16 @@ class Veri:
     @property
     def D(self) -> pd.DataFrame:
         return self.XB - self.XA
+
+    def subset(self, mask: pd.Series | np.ndarray) -> Veri:
+        """`mask` doğru olan APK'lardan oluşan yeni bir `Veri` döndürür (satır sırası korunur)."""
+        m = np.asarray(mask, dtype=bool)
+        return Veri(
+            meta=self.meta[m].reset_index(drop=True),
+            XA=self.XA[m].reset_index(drop=True),
+            XB=self.XB[m].reset_index(drop=True),
+            sutun_grubu=self.sutun_grubu,
+        )
 
     def kume(self, ad: str, gruplar: tuple[str, ...] = GRUPLAR) -> pd.DataFrame:
         """Özellik kümeleri: A | B | A+B | D | A+D (önerilen) | A+B+D"""
@@ -52,7 +63,7 @@ class Veri:
 def kosulari_oku(tekrar: int = 0, sure: int = 180, durumlar=("basarili",)) -> pd.DataFrame:
     sql = text("""
         SELECT k.sha256, k.ortam, k.durum, k.ozellikler, k.cpu_ort, k.ram_maks_mb, k.bitis - k.baslangic AS sure_sn,
-               a.etiket, a.aile, a.grup_id
+               a.etiket, a.aile, a.grup_id, a.paket, k.worker
         FROM kosu k JOIN apk a ON a.sha256 = k.sha256
         WHERE k.tekrar = :t AND k.sure_hedef = :s AND k.ozellikler IS NOT NULL AND k.durum = ANY(:d)""")
     with motor().connect() as c:
@@ -129,12 +140,14 @@ def veri_kur(tekrar: int = 0, sure: int = 180, kesit: str | None = None, min_bel
     ortak = A.index.intersection(B.index)  # iki ortamda da başarılı olan APK'lar
     A, B = A.loc[ortak].sort_index(), B.loc[ortak].sort_index()
     meta = (
-        df.drop_duplicates("sha256")
+        df.sort_values("ortam")  # A koşusunun worker'ı esas alınır (iki ortam aynı çiftte koşar)
+        .drop_duplicates("sha256")
         .set_index("sha256")
-        .loc[ortak, ["etiket", "aile", "grup_id"]]
+        .loc[ortak, ["etiket", "aile", "grup_id", "paket", "worker"]]
         .sort_index()
         .reset_index()
     )
+    meta["aile"] = normalize_families(meta["aile"])
     meta["y"] = (meta["etiket"] == "zararli").astype(int)
     log.info(
         "Model verisi: %d APK (%d zararlı, %d iyi), %d özellik, arka plan alan adı: %d",

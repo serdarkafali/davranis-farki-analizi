@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from ..dataset.families import normalize_families
+
 log = logging.getLogger(__name__)
 
 STAGES = ("downloaded", "compatible", "queued", "ran_both", "in_model")
@@ -60,7 +62,7 @@ def build_stage_table(f: Frames) -> pd.DataFrame:
     tablo["queued"] = tablo["grup_id"].notna()
     tablo["grup_id"] = tablo["grup_id"].fillna("")
     tablo["paket"] = tablo["paket"].fillna("")
-    tablo["aile"] = tablo["aile"].fillna("bilinmiyor")
+    tablo["aile"] = normalize_families(tablo["aile"])
     tablo = tablo.drop(columns="uyumlu")
 
     r = f.runs

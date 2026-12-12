@@ -18,7 +18,7 @@ Every critique from the instructor is one row; the closing status goes into the 
 |---|---|---|---|
 | Sensors are constant; make them realistic | Location route, accelerometer jitter, draining battery | M3 | Open |
 | Show train/test times, epochs and curves | Per-fold timing and repeated CV (done, `dfa degerlendir`); early stopping and learning curves next | M1 | In progress |
-| Same package must not appear in several versions | Deduplicate by package at load time and fail on duplicates | M3 (data), M1 (filter existing data) | Open |
+| Same package must not appear in several versions | Evaluate on one-APK-per-package subset (`dfa degerlendir --alt-kume unique`, done); enforce at load time in v2 | M1 / M3 | In progress |
 | Benign and malicious counts must be equal | Balancing, per-family cap | M3 | Open |
 | 1100 → 895 → 395 is inconsistent | Auto-generated data funnel (`dfa veri-hunisi`); group count shown separately and explained | M1 | Implemented, awaiting real run |
 | Family distribution, stage by stage | Family × stage table (`dfa veri-hunisi`: downloaded / compatible / queued / ran / in model) | M1 | Implemented, awaiting real run |

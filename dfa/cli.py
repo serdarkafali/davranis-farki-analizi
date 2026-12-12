@@ -390,13 +390,19 @@ def egit(hizli: bool = typer.Option(False, "--hizli", help="Sadece 2 algoritma (
 def degerlendir(
     model: str = typer.Option("LightGBM", help="Kullanılacak algoritma"),
     hizli: bool = typer.Option(False, "--hizli", help="2 tohum, 300 bootstrap (hızlı deneme)"),
+    alt_kume: str = typer.Option(
+        "all", help="all | x86 (ARM çıkar) | unique (paket başına tek APK) | x86_unique | hepsi (dördü de)"
+    ),
+    arm_worker: str = typer.Option("enes", help="ARM bilgisayarların worker adları (virgülle)"),
 ):
     """Güvenilirlik deneyi: tekrarlı çapraz doğrulama, A vs A+D testi, güven aralığı,
-    aile dışarıda bırakma. Çıktı: sonuclar/m1/m1_rapor.md"""
+    aile dışarıda bırakma. Çıktı: sonuclar/m1[_altküme]/m1_rapor.md"""
     _log_ayarla(False)
-    from .model.reliability import run
+    from .model.reliability import SUBSETS, run
 
-    run(model, fast=hizli)
+    arm = tuple(w.strip() for w in arm_worker.split(",") if w.strip())
+    for ad in SUBSETS if alt_kume == "hepsi" else (alt_kume,):
+        run(model, fast=hizli, subset=ad, arm_workers=arm)
 
 
 @app.command("veri-hunisi")

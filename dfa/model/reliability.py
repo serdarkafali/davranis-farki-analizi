@@ -13,7 +13,9 @@ Sorulara cevap verir:
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 
+import numpy as np
 import pandas as pd
 
 from ..config import ayarlar
@@ -27,7 +29,7 @@ from .evaluation import (
     out_of_fold,
     repeated_group_cv,
 )
-from .veri import veri_kur
+from .veri import Veri, veri_kur
 
 log = logging.getLogger(__name__)
 
@@ -75,11 +77,43 @@ def paired_tests(scores: dict[str, FoldScores]) -> pd.DataFrame:
     return pd.DataFrame(satirlar)
 
 
-def run(model_name: str = "LightGBM", seeds: tuple[int, ...] = (1, 2, 3, 4, 5), fast: bool = False) -> None:
-    """Tüm güvenilirlik deneylerini çalıştırır ve `sonuclar/m1/` altına yazar."""
-    cikti = ayarlar().sonuc_dir / "m1"
+SUBSETS = ("all", "x86", "unique", "x86_unique")
+
+
+def select_subset(v: Veri, subset: str, arm_workers: Sequence[str] = ("enes",)) -> Veri:
+    """Veri setinin bir alt kümesini seçer (hocanın "aynı donanım" ve "aynı paket tek" şartları için).
+
+    * `all`: hepsi.
+    * `x86`: ARM bilgisayarlarda (`arm_workers`) koşulanlar çıkarılır (madde 1: aynı donanım).
+    * `unique`: paket başına tek APK (en küçük sha256 tutulur, deterministik). Paket adı boş olanlar
+      tekilleştirilmez, olduğu gibi kalır.
+    * `x86_unique`: ikisi birden.
+    """
+    if subset not in SUBSETS:
+        raise ValueError(f"Bilinmeyen alt küme: {subset} (geçerli: {', '.join(SUBSETS)})")
+    maske = np.ones(len(v.meta), dtype=bool)
+    if subset in ("x86", "x86_unique"):
+        maske &= ~v.meta["worker"].str.lower().isin([w.lower() for w in arm_workers]).to_numpy()
+    if subset in ("unique", "x86_unique"):
+        meta = v.meta.assign(_i=np.arange(len(v.meta)))[maske].sort_values("sha256")
+        dolu = meta["paket"].fillna("") != ""
+        tekrar = meta[dolu].duplicated("paket", keep="first")
+        atilacak = set(meta[dolu][tekrar]["_i"])
+        maske &= ~np.isin(np.arange(len(v.meta)), list(atilacak))
+    return v.subset(maske)
+
+
+def run(
+    model_name: str = "LightGBM",
+    seeds: tuple[int, ...] = (1, 2, 3, 4, 5),
+    fast: bool = False,
+    subset: str = "all",
+    arm_workers: Sequence[str] = ("enes",),
+) -> None:
+    """Tüm güvenilirlik deneylerini çalıştırır ve `sonuclar/m1[_altküme]/` altına yazar."""
+    cikti = ayarlar().sonuc_dir / ("m1" if subset == "all" else f"m1_{subset}")
     cikti.mkdir(parents=True, exist_ok=True)
-    v = veri_kur()
+    v = select_subset(veri_kur(), subset, arm_workers)
     y = v.meta["y"].to_numpy()
     g = v.meta["grup_id"].to_numpy()
     aile = v.meta["aile"].fillna("bilinmiyor").to_numpy()
@@ -117,7 +151,7 @@ def run(model_name: str = "LightGBM", seeds: tuple[int, ...] = (1, 2, 3, 4, 5), 
     lfo.to_csv(cikti / "4_leave_family_out.csv", index=False)
 
     rapor = [
-        f"# Güvenilirlik raporu (M1)\n\nModel: {model_name} · APK: {len(y)} "
+        f"# Güvenilirlik raporu (M1) · alt küme: {subset}\n\nModel: {model_name} · APK: {len(y)} "
         f"(zararlı {int(y.sum())}, iyi huylu {int(len(y) - y.sum())}) · grup: {len(set(g))} · "
         f"tohum: {len(seeds)} × 5 parça\n",
         "## 1) Özellik kümeleri (ortalama ± std, parçalar arası)\n",
