@@ -1,0 +1,70 @@
+"""Veritabanı bağlantısı ve kuyruk işlemleri."""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from functools import lru_cache
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from ..config import ayarlar
+from .modeller import Apk, Taban
+
+
+@lru_cache(maxsize=1)
+def motor():
+    return create_engine(ayarlar().database_url, pool_pre_ping=True, pool_size=10, max_overflow=10)
+
+
+@contextmanager
+def oturum() -> Session:
+    s = sessionmaker(bind=motor(), expire_on_commit=False)()
+    try:
+        yield s
+        s.commit()
+    except Exception:
+        s.rollback()
+        raise
+    finally:
+        s.close()
+
+
+def tablolari_olustur() -> None:
+    Taban.metadata.create_all(motor())
+
+
+def _parca_kosulu() -> tuple[str, dict]:
+    """PARCA=i/n ise sadece SHA-256 değeri (mod n) == i olan APK'ları al (ağ olmadan çok makineli çalışma)."""
+    i, n = (int(x) for x in ayarlar().parca.split("/"))
+    if n <= 1:
+        return "", {}
+    return " AND (('x' || substr(sha256, 1, 8))::bit(32)::bigint % :n) = :i", {"n": n, "i": i}
+
+
+def is_al(worker: str, bayat_dk: int = 25) -> Apk | None:
+    """Kuyruktan bir APK alır. Aynı anda birden çok worker güvenle çalışabilir (FOR UPDATE SKIP LOCKED).
+
+    'isleniyor' durumunda bayat_dk dakikadan uzun kalmış işler (çöken worker) tekrar kuyruğa döner.
+    """
+    kosul, prm = _parca_kosulu()
+    with oturum() as s:
+        s.execute(text("UPDATE apk SET durum='bekliyor' WHERE durum='isleniyor' "
+                       "AND alinma < now() - make_interval(mins => :dk)"), {"dk": bayat_dk})
+        satir = s.execute(text(f"""
+            UPDATE apk SET durum='isleniyor', worker=:w, alinma=now(), deneme=deneme+1
+            WHERE sha256 = (
+                SELECT sha256 FROM apk WHERE durum='bekliyor' AND deneme < 2 {kosul}
+                ORDER BY oncelik LIMIT 1 FOR UPDATE SKIP LOCKED)
+            RETURNING sha256"""), {"w": worker, **prm}).first()
+        if not satir:
+            return None
+        return s.get(Apk, satir[0])
+
+
+def is_bitir(sha256: str, basarili: bool) -> None:
+    with oturum() as s:
+        s.execute(text("UPDATE apk SET durum=:d WHERE sha256=:s"),
+                  {"d": "tamam" if basarili else "bekliyor", "s": sha256})
+        # deneme sayısı 2'ye ulaşan ve hâlâ başarısız olanı kalıcı 'basarisiz' yap
+        s.execute(text("UPDATE apk SET durum='basarisiz' WHERE sha256=:s AND durum='bekliyor' AND deneme>=2"),
+                  {"s": sha256})

@@ -1,0 +1,40 @@
+# Profil "merkez": veritabanı + panel (sadece ana bilgisayarda: Serdar)
+# Profil "ag"    : kontrollü sahte ağ (emülatör çalıştıran HER bilgisayarda)
+#   Ana bilgisayar : docker compose --profile merkez --profile ag up -d --build
+#   Diğerleri      : docker compose --profile ag up -d --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["merkez"]
+    environment:
+      POSTGRES_USER: dfa
+      POSTGRES_PASSWORD: dfa
+      POSTGRES_DB: dfa
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dfa"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  panel:
+    build: ./docker/panel
+    profiles: ["merkez"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://dfa:dfa@postgres:5432/dfa
+    ports: ["8000:8000"]
+    volumes: ["./data:/veri:ro"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  sahte_ag:
+    build: ./docker/sahte_ag
+    profiles: ["ag"]
+    ports: ["53:53/udp", "80:80", "443:443"]
+    volumes: ["./data/sahte_ag:/kayit"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

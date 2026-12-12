@@ -1,0 +1,9 @@
+ozellik,grup,ort_mutlak_fark,fark_sifir_orani,A_ort,B_ort
+ag_connect_sayi,iyi,0.5319,0.117,1.168,1.263
+ag_connect_sayi,zararli,0.4934,0.15,1.321,1.245
+ag_dns_sayi,iyi,0.5901,0.2,1.043,0.906
+ag_dns_sayi,zararli,0.5243,0.128,1.352,1.253
+ag_pcap_bayt,iyi,0.0073,0.0,10.31,10.308
+ag_pcap_bayt,zararli,0.006,0.0,10.308,10.309
+ag_pcap_paket,iyi,0.0628,0.0,5.715,5.711
+ag_pcap_paket,zararli,0.062,0.017,5.708,5.709

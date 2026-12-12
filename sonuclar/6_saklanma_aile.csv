@@ -1,0 +1,8 @@
+aile,n,ort_skor,supheli_orani,ortam_kontrolu_orani,ort_sadece_B
+benign,60,0.15,0.15,0.0,0.217
+Hydra,40,2.55,0.975,0.8,1.025
+Cerberus,40,2.5,0.95,0.75,1.075
+Joker,40,2.6,0.95,0.8,1.1
+Alien,20,2.55,0.95,0.85,1.1
+Coper,20,2.05,0.8,0.55,0.95
+SpyNote,20,2.55,1.0,0.7,1.1

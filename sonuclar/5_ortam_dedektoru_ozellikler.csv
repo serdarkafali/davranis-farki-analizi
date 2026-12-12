@@ -1,0 +1,16 @@
+,onem
+sc_toplam,0.403471290257919
+sc_ioctl,0.3893340695016374
+ag_pcap_bayt,0.0365477965778912
+sc_bi_read_read,0.028151196259576412
+sc_read,0.02683029753461755
+ag_pcap_paket,0.025436918667395593
+sc_openat,0.02480030132380528
+sc_bi_openat_read,0.02339947524254533
+sc_hata_openat_ENOENT,0.02028605526936852
+ag_dns_sayi,0.010899888141850406
+ag_connect_sayi,0.010842711223393206
+kontrol_SystemProperties_get,0.0
+api_Telephony_getDeviceId,0.0
+api_SMS_gonder,0.0
+kontrol_toplam,0.0

@@ -1,0 +1,256 @@
+/*
+ * DFA Frida ajanı - her iki ortamda da AYNI izleme yapılır (hocanın 1. ve 3. maddesi).
+ * Ortam B'de ek olarak "gerçek telefon" sahteleme açılır (sahte: true).
+ *
+ * Neden tek ajan? İzleme ve sahteleme aynı metotlara (ör. getDeviceId) kanca atıyor.
+ * İki ayrı script olsaydı biri diğerinin kancasını ezerdi. Tek ajan: önce kaydet, sonra
+ * (B ise) sahte değeri döndür.
+ *
+ * Mesaj biçimi (toplu, 500 ms'de bir gönderilir):
+ *   {t:"olay", olaylar:[{k:"api"|"ag"|"kontrol", a:"<ad>", d:"<detay>", z:<epoch ms>}, ...]}
+ *   k=api     -> hassas API çağrısı (SMS, kimlik, konum, dinamik kod...)
+ *   k=ag      -> uygulamanın kendi ağ etkinliği (DNS, connect, URL, gönderilen bayt)
+ *   k=kontrol -> ortam kontrolü girişimi (qemu dosyası, ro.kernel.qemu, frida portu...)
+ */
+import Java from "frida-java-bridge";
+
+const tampon = [];
+function kaydet(k, a, d) {
+  tampon.push({ k, a, d: d === undefined ? "" : String(d).slice(0, 200), z: Date.now() });
+  if (tampon.length >= 400) bosalt();
+}
+function bosalt() {
+  if (tampon.length) send({ t: "olay", olaylar: tampon.splice(0, tampon.length) });
+}
+setInterval(bosalt, 500);
+
+// ---------------- Ortam B sahte değerleri (gerçek bir Samsung Galaxy S21 gibi) -------------
+const SAHTE_BUILD = {
+  MODEL: "SM-G991B", MANUFACTURER: "samsung", BRAND: "samsung", DEVICE: "o1s",
+  PRODUCT: "o1sxeea", HARDWARE: "exynos2100", BOARD: "exynos2100", HOST: "21DJB3A2",
+  TAGS: "release-keys", TYPE: "user", BOOTLOADER: "G991BXXU3AUE1",
+  FINGERPRINT: "samsung/o1sxeea/o1s:11/RP1A.200720.012/G991BXXU3AUE1:user/release-keys",
+};
+const SAHTE_PROP = {
+  "ro.kernel.qemu": "", "ro.boot.qemu": "", "ro.kernel.android.qemud": "", "init.svc.qemud": "",
+  "init.svc.qemu-props": "", "qemu.hw.mainkeys": "", "qemu.sf.lcd_density": "", "ro.boot.hardware": "exynos2100",
+  "ro.hardware": "exynos2100", "ro.product.model": SAHTE_BUILD.MODEL, "ro.product.brand": "samsung",
+  "ro.product.manufacturer": "samsung", "ro.product.device": "o1s", "ro.product.name": "o1sxeea",
+  "ro.build.fingerprint": SAHTE_BUILD.FINGERPRINT, "ro.build.tags": "release-keys", "ro.build.type": "user",
+  "ro.debuggable": "0", "ro.secure": "1", "ro.serialno": "R5CR30ABCDE", "ro.boot.serialno": "R5CR30ABCDE",
+  "gsm.version.baseband": "G991BXXU3AUE1", "gsm.sim.operator.alpha": "Turkcell", "gsm.sim.operator.numeric": "28601",
+  "gsm.operator.alpha": "Turkcell", "gsm.operator.numeric": "28601", "gsm.sim.state": "READY",
+  "ro.product.cpu.abilist": "arm64-v8a,armeabi-v7a,armeabi", "ro.bootmode": "unknown", "ro.boot.mode": "normal",
+};
+const SAHTE_TEL = {
+  getDeviceId: "352938112345671", getImei: "352938112345671", getMeid: null,
+  getSubscriberId: "286011234567890", getSimSerialNumber: "8990011234567890123",
+  getLine1Number: "+905321234567", getSimOperator: "28601", getSimOperatorName: "Turkcell",
+  getNetworkOperator: "28601", getNetworkOperatorName: "Turkcell", getSimCountryIso: "tr",
+  getNetworkCountryIso: "tr", getSimState: 5, getPhoneType: 1, getNetworkType: 13,
+};
+const QEMU_IZLERI = [
+  "/dev/qemu_pipe", "/dev/socket/qemud", "/dev/goldfish_pipe", "/system/lib/libc_malloc_debug_qemu.so",
+  "/sys/qemu_trace", "/system/bin/qemu-props", "/dev/socket/genyd", "/dev/socket/baseband_genyd",
+  "/proc/tty/drivers", "/system/lib/libdroid4x.so", "/system/bin/nox-prop", "/ueventd.android_x86.rc",
+  "/x86.prop", "/ueventd.ttVM_x86.rc", "/init.ttVM_x86.rc", "/fstab.ranchu", "/fstab.goldfish",
+  "/init.ranchu.rc", "/init.goldfish.rc", "/ueventd.ranchu.rc", "/data/local/tmp/frida-server",
+];
+const KONTROL_ANAHTAR = /qemu|goldfish|ranchu|genyd|nox|vbox|ttvm|frida|xposed|magisk|\bsu\b/i;
+
+// ---------------- Yardımcılar -----------------------------------------------------------
+function tumOverloadlar(sinif, metot, fn) {
+  try {
+    const C = Java.use(sinif);
+    if (!C[metot]) return;
+    C[metot].overloads.forEach((o) => {
+      o.implementation = function (...args) { return fn.call(this, o, args); };
+    });
+  } catch (e) { /* sınıf bu cihazda/uygulamada yok: sessizce geç */ }
+}
+function izle(sinif, metot, adi, detay) {
+  tumOverloadlar(sinif, metot, function (o, args) {
+    let d = "";
+    try { d = detay ? detay(args, this) : ""; } catch (e) {}
+    kaydet("api", adi || `${sinif.split(".").pop()}.${metot}`, d);
+    return o.apply(this, args);
+  });
+}
+
+// ---------------- Java tarafı -----------------------------------------------------------
+function javaKancalari(sahte) {
+  // Telefon kimliği (+ B'de sahte değer)
+  Object.keys(SAHTE_TEL).forEach((m) => {
+    tumOverloadlar("android.telephony.TelephonyManager", m, function (o, args) {
+      kaydet("api", `Telephony.${m}`);
+      if (sahte) { const v = SAHTE_TEL[m]; return v; }
+      return o.apply(this, args);
+    });
+  });
+  tumOverloadlar("android.provider.Settings$Secure", "getString", function (o, args) {
+    const anahtar = String(args[1]);
+    if (anahtar === "android_id") {
+      kaydet("api", "Settings.ANDROID_ID");
+      if (sahte) return "9f4c2a7b1e3d5f60";
+    }
+    return o.apply(this, args);
+  });
+
+  // Sistem özellikleri: ortam kontrolü tespiti + B'de sahteleme
+  tumOverloadlar("android.os.SystemProperties", "get", function (o, args) {
+    const anahtar = String(args[0]);
+    if (KONTROL_ANAHTAR.test(anahtar) || anahtar.startsWith("ro.product") || anahtar.startsWith("ro.hardware"))
+      kaydet("kontrol", "SystemProperties.get", anahtar);
+    if (sahte && Object.prototype.hasOwnProperty.call(SAHTE_PROP, anahtar)) return SAHTE_PROP[anahtar];
+    return o.apply(this, args);
+  });
+  tumOverloadlar("java.io.File", "exists", function (o, args) {
+    const yol = String(this.getAbsolutePath());
+    if (QEMU_IZLERI.includes(yol) || KONTROL_ANAHTAR.test(yol)) {
+      kaydet("kontrol", "File.exists", yol);
+      if (sahte) return false;
+    }
+    return o.apply(this, args);
+  });
+  izle("android.hardware.SensorManager", "getSensorList", "Sensor.getSensorList");
+  izle("android.os.Debug", "isDebuggerConnected", "Debug.isDebuggerConnected");
+
+  // Hassas davranışlar
+  izle("android.telephony.SmsManager", "sendTextMessage", "SMS.gonder", (a) => a[0]);
+  izle("android.telephony.SmsManager", "sendMultipartTextMessage", "SMS.gonder", (a) => a[0]);
+  izle("android.telephony.SmsManager", "sendDataMessage", "SMS.gonder", (a) => a[0]);
+  izle("android.location.LocationManager", "getLastKnownLocation", "Konum.son");
+  izle("android.location.LocationManager", "requestLocationUpdates", "Konum.takip");
+  izle("android.content.ContentResolver", "query", "Icerik.sorgu", (a) => {
+    const u = String(a[0]);
+    return /contacts|sms|call_log|mms|calendar|images|media/.test(u) ? u : "";
+  });
+  izle("dalvik.system.DexClassLoader", "$init", "DinamikKod.DexClassLoader", (a) => a[0]);
+  izle("dalvik.system.InMemoryDexClassLoader", "$init", "DinamikKod.Bellekten");
+  izle("dalvik.system.PathClassLoader", "$init", "DinamikKod.PathClassLoader", (a) => a[0]);
+  izle("java.lang.Runtime", "exec", "Komut.calistir", (a) => a[0]);
+  izle("java.lang.ProcessBuilder", "start", "Komut.calistir");
+  izle("javax.crypto.Cipher", "getInstance", "Kripto.Cipher", (a) => a[0]);
+  izle("android.app.ApplicationPackageManager", "getInstalledPackages", "Paketler.listele");
+  izle("android.app.ApplicationPackageManager", "getInstalledApplications", "Paketler.listele");
+  izle("android.app.admin.DevicePolicyManager", "lockNow", "Yonetici.kilitle");
+  izle("android.app.admin.DevicePolicyManager", "resetPassword", "Yonetici.sifre");
+  izle("android.media.AudioRecord", "startRecording", "Mikrofon.kayit");
+  izle("android.media.MediaRecorder", "start", "Mikrofon.kayit");
+  izle("android.hardware.Camera", "open", "Kamera.ac");
+  izle("android.content.ClipboardManager", "getPrimaryClip", "Pano.oku");
+  izle("android.accessibilityservice.AccessibilityService", "onServiceConnected", "Erisilebilirlik.bagli");
+  izle("android.view.WindowManagerImpl", "addView", "Ekran.ustuneCiz");
+  izle("android.app.NotificationManager", "notify", "Bildirim.goster");
+  izle("android.content.pm.PackageManager", "setComponentEnabledSetting", "Simge.gizle");
+  izle("android.app.ApplicationPackageManager", "setComponentEnabledSetting", "Simge.gizle");
+  izle("android.webkit.WebView", "loadUrl", "WebView.yukle", (a) => a[0]);
+  izle("android.webkit.WebView", "addJavascriptInterface", "WebView.jsArayuz");
+
+  // Ağ (Java seviyesi): HTTPS olsa bile URL burada düz metin görünür
+  tumOverloadlar("java.net.URL", "openConnection", function (o, args) {
+    kaydet("ag", "url", this.toString());
+    return o.apply(this, args);
+  });
+
+  // B: Build alanları (statik alanlar; uygulama kodu okumadan önce değiştirilir)
+  if (sahte) {
+    try {
+      const Build = Java.use("android.os.Build");
+      Object.keys(SAHTE_BUILD).forEach((f) => { try { Build[f].value = SAHTE_BUILD[f]; } catch (e) {} });
+      const WifiInfo = Java.use("android.net.wifi.WifiInfo");
+      WifiInfo.getSSID.implementation = function () { return '"Superonline_5G"'; };
+    } catch (e) {}
+  }
+}
+
+// ---------------- Native taraf (libc) ---------------------------------------------------
+function libc(ad) {
+  const m = Process.findModuleByName("libc.so");
+  return m ? m.findExportByName(ad) : null;
+}
+function sockaddrOku(p) {
+  try {
+    const aile = p.readU16();
+    if (aile === 2) {
+      const port = (p.add(2).readU8() << 8) | p.add(3).readU8();
+      const ip = [4, 5, 6, 7].map((i) => p.add(i).readU8()).join(".");
+      return { ip, port };
+    }
+    if (aile === 10) {
+      const port = (p.add(2).readU8() << 8) | p.add(3).readU8();
+      const b = [];
+      for (let i = 8; i < 24; i++) b.push(p.add(i).readU8());
+      const v4 = b.slice(0, 10).every((x) => x === 0) && b[10] === 255 && b[11] === 255;
+      return { ip: v4 ? b.slice(12).join(".") : "ipv6", port };
+    }
+  } catch (e) {}
+  return null;
+}
+function nativeKancalar(sahte) {
+  const gai = libc("getaddrinfo");
+  if (gai) Interceptor.attach(gai, {
+    onEnter(a) { try { if (!a[0].isNull()) kaydet("ag", "dns", a[0].readCString()); } catch (e) {} },
+  });
+  const conn = libc("connect");
+  if (conn) Interceptor.attach(conn, {
+    onEnter(a) {
+      const s = sockaddrOku(a[1]);
+      if (!s) return;
+      if (s.ip === "127.0.0.1" && (s.port === 27042 || s.port === 27043)) {
+        kaydet("kontrol", "frida.port", s.port);
+        if (sahte) a[1].add(2).writeU16(0x0100); // portu 1'e çevir -> bağlantı reddedilir
+        return;
+      }
+      if (s.ip !== "127.0.0.1" && s.ip !== "0.0.0.0") kaydet("ag", "connect", `${s.ip}:${s.port}`);
+    },
+  });
+  ["send", "sendto", "write"].forEach((ad) => {
+    // write çok gürültülü: sadece soket gönderimlerini saymak için send/sendto yeterli
+    if (ad === "write") return;
+    const f = libc(ad);
+    if (f) Interceptor.attach(f, {
+      onLeave(r) { const n = r.toInt32(); if (n > 0) kaydet("ag", "gonderilen_bayt", n); },
+    });
+  });
+  // Dosya yolu tabanlı emülatör kontrolleri (native kod da bu çağrıları kullanır)
+  ["access", "open", "openat", "fopen", "stat", "lstat"].forEach((ad) => {
+    const f = libc(ad);
+    if (!f) return;
+    const yolIndeksi = ad === "openat" ? 1 : 0;
+    Interceptor.attach(f, {
+      onEnter(a) {
+        try {
+          const yol = a[yolIndeksi].readCString();
+          if (!yol) return;
+          if (QEMU_IZLERI.includes(yol) || (KONTROL_ANAHTAR.test(yol) && !yol.startsWith("/data/app"))) {
+            kaydet("kontrol", `dosya.${ad}`, yol);
+            if (sahte) a[yolIndeksi] = Memory.allocUtf8String("/yok/dfa");
+          }
+          if (yol === "/proc/self/maps" || yol === "/proc/self/status") kaydet("kontrol", "proc.oku", yol);
+        } catch (e) {}
+      },
+    });
+  });
+  // Native sistem özelliği okuma
+  const spg = libc("__system_property_get");
+  if (spg) Interceptor.attach(spg, {
+    onEnter(a) { try { this.ad = a[0].readCString(); this.buf = a[1]; } catch (e) { this.ad = null; } },
+    onLeave(r) {
+      if (!this.ad) return;
+      if (KONTROL_ANAHTAR.test(this.ad)) kaydet("kontrol", "native.prop", this.ad);
+      if (sahte && Object.prototype.hasOwnProperty.call(SAHTE_PROP, this.ad)) {
+        const v = SAHTE_PROP[this.ad];
+        this.buf.writeUtf8String(v);
+        r.replace(ptr(v.length));
+      }
+    },
+  });
+}
+
+export function kur(ayar) {
+  const sahte = !!ayar.sahte;
+  nativeKancalar(sahte);
+  if (Java.available) Java.perform(() => javaKancalari(sahte));
+  send({ t: "hazir", ortam: sahte ? "B" : "A", java: Java.available });
+}

@@ -1,0 +1,26 @@
+# --- Veri seti ---
+httpx==0.27.2
+pyzipper==0.3.6
+androguard==4.1.2
+python-dotenv==1.0.1
+typer==0.12.5
+click==8.1.7  # typer 0.12 ile click 8.2+ bayrak (--hizli, --yeniden) değerlerini bozuyor
+rich==13.9.2
+tqdm==4.66.5
+# --- Backend ---
+SQLAlchemy==2.0.35
+psycopg[binary]==3.2.3
+# --- Dinamik analiz ---
+frida==17.28.0
+psutil==6.0.0
+pillow==10.4.0
+dpkt==1.9.8
+# --- Model ---
+numpy==1.26.4
+pandas==2.2.3
+scikit-learn==1.5.2
+xgboost==2.1.1
+lightgbm==4.5.0
+shap==0.46.0
+matplotlib==3.9.2
+tabulate==0.9.0

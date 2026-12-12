@@ -1,0 +1,5 @@
+esik_ayari,fark_kalibrasyonu,accuracy,precision,recall,f1,roc_auc
+False,False,0.9292,0.9605,0.9444,0.9524,0.9758
+False,True,0.9292,0.9605,0.9444,0.9524,0.9758
+True,False,0.9292,0.988,0.9167,0.951,0.9758
+True,True,0.9292,0.988,0.9167,0.951,0.9758

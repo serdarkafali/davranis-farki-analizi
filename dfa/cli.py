@@ -1,0 +1,337 @@
+"""Komut satiri: butun asamalar tek bir giris noktasindan calisir.
+
+Ornekler:
+  python -m dfa veri-indir                 # .env'deki hedeflere gore zararli + iyi huylu indir
+  python -m dfa veri-indir --sadece iyi    # sadece F-Droid
+  python -m dfa veri-ozet                  # kac APK var, aile dagilimi, uyumsuzluk nedenleri
+"""
+from __future__ import annotations
+
+import logging
+from collections import Counter
+
+import typer
+from rich.console import Console
+from rich.logging import RichHandler
+from rich.table import Table
+
+from .config import ayarlar
+
+app = typer.Typer(add_completion=False, help="BMT440 - Farkli analiz ortamlarinda davranis farki analizi")
+konsol = Console()
+
+
+def _log_ayarla(ayrinti: bool) -> None:
+    logging.basicConfig(level=logging.DEBUG if ayrinti else logging.INFO, format="%(message)s",
+                        handlers=[RichHandler(console=konsol, show_path=False)])
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+@app.command("veri-indir")
+def veri_indir(
+    zararli: int = typer.Option(None, help="Hedef uyumlu zararli sayisi (varsayilan: .env HEDEF_ZARARLI)"),
+    iyi: int = typer.Option(None, help="Hedef uyumlu iyi huylu sayisi (varsayilan: .env HEDEF_IYI)"),
+    sadece: str = typer.Option("", help="'zararli' veya 'iyi' yazilirsa sadece o indirilir"),
+    ayrinti: bool = typer.Option(False, "--ayrinti", help="Ayrintili log"),
+):
+    """APK'lari otomatik indirir. Yarida kesilirse tekrar calistirin; kaldigi yerden devam eder."""
+    _log_ayarla(ayrinti)
+    ay = ayarlar()
+    if sadece in ("", "iyi"):
+        from .dataset import fdroid
+        fdroid.topla(ay, iyi or ay.hedef_iyi)
+    if sadece in ("", "zararli"):
+        from .dataset import malwarebazaar
+        malwarebazaar.topla(ay, zararli or ay.hedef_zararli)
+    veri_ozet()
+
+
+@app.command("veri-ozet")
+def veri_ozet():
+    """Indirilen veri setinin ozetini gosterir."""
+    from .dataset.manifest import Manifest
+
+    m = Manifest(ayarlar().manifest_yolu)
+    satirlar = m.satirlar()
+    t = Table(title="Veri seti ozeti")
+    for k in ("Etiket", "Toplam", "Uyumlu", "Internet izni olan (uyumlu)"):
+        t.add_column(k)
+    for etiket in ("zararli", "iyi"):
+        s = [x for x in satirlar if x.etiket == etiket]
+        t.add_row(etiket, str(len(s)), str(sum(x.uyumlu for x in s)),
+                  str(sum(1 for x in s if x.uyumlu and x.internet_izni)))
+    konsol.print(t)
+
+    aileler = Table(title="Zararli aile dagilimi (uyumlu, ilk 15)")
+    aileler.add_column("Aile")
+    aileler.add_column("Sayi")
+    for aile, n in list(m.aile_sayilari().items())[:15]:
+        aileler.add_row(aile, str(n))
+    konsol.print(aileler)
+
+    nedenler = Counter(x.uyumsuzluk_nedeni.split(":")[0] for x in satirlar if not x.uyumlu)
+    if nedenler:
+        konsol.print("[bold]Uyumsuzluk nedenleri:[/bold]", dict(nedenler.most_common(5)))
+
+
+# ============================== Backend / veritabanı ==============================
+@app.command("db-kur")
+def db_kur():
+    """Tabloları oluşturur ve manifest.csv'deki uyumlu APK'ları kuyruğa ekler."""
+    _log_ayarla(False)
+    from .db.yukle import manifesti_yukle
+    yeni, toplam = manifesti_yukle()
+    konsol.print(f"[green]Kuyruk hazır:[/green] {yeni} yeni APK eklendi (toplam uyumlu {toplam}).")
+
+
+@app.command("durum")
+def durum():
+    """Kuyruk ve koşu durumunu özetler (panel: http://localhost:8000)."""
+    from sqlalchemy import text
+    from .db.oturum import motor
+    with motor().connect() as c:
+        apk = c.execute(text("SELECT durum, count(*) FROM apk GROUP BY durum ORDER BY 1")).all()
+        kosu = c.execute(text("SELECT ortam, durum, count(*) FROM kosu WHERE tekrar=0 GROUP BY 1,2 ORDER BY 1,2")).all()
+    t = Table(title="APK kuyruğu")
+    t.add_column("Durum"); t.add_column("Sayı")
+    for d, n in apk:
+        t.add_row(d, str(n))
+    konsol.print(t)
+    t2 = Table(title="Koşular")
+    for k in ("Ortam", "Durum", "Sayı"):
+        t2.add_column(k)
+    for o, d, n in kosu:
+        t2.add_row(o, d, str(n))
+    konsol.print(t2)
+
+
+# ============================== Emülatör ==============================
+@app.command("emu-hazirla")
+def emu_hazirla(cift: int = typer.Option(None, help="Kaç çift için hazırlansın (varsayılan: .env CIFT_SAYISI)")):
+    """Tek seferlik: her emülatör için AVD oluşturur, temiz_A ve temiz_B snapshot'larını kaydeder
+    (AVD başına ~3 dk). Hazır olanları atlar; çift sayısını artırınca sadece yenileri kurar."""
+    _log_ayarla(False)
+    from .emulator.yonetici import snapshotlari_hazirla
+    snapshotlari_hazirla(cift or ayarlar().cift_sayisi)
+    konsol.print("[green]Snapshot'lar hazır.[/green] Sonraki adım: python -m dfa emu-test")
+
+
+@app.command("emu-test")
+def emu_test(sure: int = typer.Option(30, help="Test analizi süresi (sn)"),
+             strace_yok: bool = typer.Option(False, "--strace-yok", help="Hata ayıklama: strace olmadan dene")):
+    """Bir çift emülatör açıp kuyruktaki ilk iyi huylu APK ile kısa bir A/B analizi yapar (duman testi)."""
+    _log_ayarla(False)
+    from .emulator import kosucu
+    kosucu.STRACE_KAPALI = bool(strace_yok)
+    import time
+    from sqlalchemy import select
+    from .db.modeller import Apk
+    from .db.oturum import oturum
+    from .emulator.worker import _emulatorleri_ac, _kapat, apk_hazirla, cift_analiz
+    with oturum() as s:
+        apk = s.scalars(select(Apk).where(Apk.etiket == "iyi", Apk.internet_izni.is_(True)).limit(1)).first()
+    if apk is None:
+        raise SystemExit("Kuyrukta APK yok. Önce: python -m dfa db-kur")
+    gecici = ayarlar().data_dir / "tmp" / "test"
+    gecici.mkdir(parents=True, exist_ok=True)
+    a, b = _emulatorleri_ac(0)
+    try:
+        t0 = time.time()
+        sa, sb = cift_analiz(a, b, apk, apk_hazirla(apk, gecici), sure=sure, tekrar=99)
+        for s in (sa, sb):
+            konsol.print(f"Ortam {s.ortam}: durum={s.durum} frida_olay={s.olay_sayisi} strace_satir={s.strace_satir} "
+                         f"uygulama_oldu_sn={s.pid_olu_sn} cpu={s.cpu_ort:.0f}% ram={s.ram_maks_mb:.0f}MB "
+                         f"hata={s.hata or '-'} notlar={s.notlar}")
+        konsol.print(f"Toplam süre: {time.time() - t0:.0f} sn. Kayıtlar: {sa.ham_dizin}")
+    finally:
+        _kapat(a, b)
+
+
+@app.command("karsilastir")
+def karsilastir(sha: str = typer.Option("ea832ffd", help="Analiz edilecek APK'nın SHA-256'sının başı"),
+         sure: int = typer.Option(180, help="Analiz süresi (sn)"),
+         pencereli: bool = typer.Option(True, help="Emülatör pencerelerini göster")):
+    """Tek APK için A/B analizi: iki ortamda eş zamanlı çalıştırır, ardından A ile B'yi karşılaştıran tablolar basar."""
+    import os, threading, time
+    from pathlib import Path
+    from rich.progress import Progress, BarColumn, TimeRemainingColumn
+    from sqlalchemy import select
+    if pencereli:
+        os.environ["EMU_PENCERELI"] = "1"
+        ayarlar.cache_clear()
+    _log_ayarla(False)
+    from .db.modeller import Apk
+    from .db.oturum import oturum
+    from .emulator.worker import _emulatorleri_ac, _kapat, apk_hazirla, cift_analiz
+    from .ozellik.cikarim import kosu_ozellik
+    with oturum() as s:
+        apk = s.scalars(select(Apk).where(Apk.sha256.like(f"{sha.lower()}%")).limit(1)).first()
+        if apk is None:
+            raise SystemExit(f"{sha} ile başlayan APK bulunamadı.")
+        s.expunge(apk)
+    konsol.rule("[bold]A/B karşılaştırmalı dinamik analiz")
+    konsol.print(f"APK : [bold]{apk.paket}[/bold]  ({apk.etiket}, aile: {apk.aile})")
+    konsol.print(f"SHA : {apk.sha256}")
+    konsol.print(f"Süre: {sure} sn · Monkey seed: {int(apk.sha256[:8], 16) % (2**31 - 1)} (iki ortamda aynı)")
+    konsol.print("Sol pencere Ortam A (sade emülatör), sağ pencere Ortam B (gerçek telefon gibi).\n")
+    gecici = ayarlar().data_dir / "tmp" / "tekil"
+    gecici.mkdir(parents=True, exist_ok=True)
+    a, b = _emulatorleri_ac(0)
+    sonuc: dict = {}
+    try:
+        yol = apk_hazirla(apk, gecici)
+        is_ = threading.Thread(target=lambda: sonuc.update(zip("AB", cift_analiz(a, b, apk, yol, sure=sure, tekrar=98))))
+        t0 = time.time()
+        is_.start()
+        with Progress("[progress.description]{task.description}", BarColumn(), TimeRemainingColumn(), console=konsol) as pr:
+            g = pr.add_task("Hazırlık (snapshot, kurulum, Frida)...", total=sure)
+            while is_.is_alive():
+                time.sleep(1)
+                pr.update(g, completed=min(sure, max(0, time.time() - t0 - 25)),
+                          description="Analiz sürüyor: Monkey dokunuyor, Frida + strace kaydediyor" if time.time() - t0 > 25 else "Hazırlık (snapshot, kurulum, Frida)...")
+            pr.update(g, completed=sure, description="Bitti")
+    finally:
+        _kapat(a, b)
+    if "A" not in sonuc:
+        raise SystemExit("Analiz tamamlanamadı; yukarıdaki hata satırlarına bak.")
+    sa, sb = sonuc["A"], sonuc["B"]
+    oa, ob = kosu_ozellik(sa.ham_dizin), kosu_ozellik(sb.ham_dizin)
+
+    t = Table(title="Genel karşılaştırma")
+    for c in ("", "Ortam A", "Ortam B"):
+        t.add_column(c)
+    t.add_row("Durum", sa.durum, sb.durum)
+    t.add_row("Frida olayı", str(sa.olay_sayisi), str(sb.olay_sayisi))
+    t.add_row("strace satırı", str(sa.strace_satir), str(sb.strace_satir))
+    t.add_row("Uygulama kapandı (sn)", str(sa.pid_olu_sn), str(sb.pid_olu_sn))
+    t.add_row("CPU ort. / RAM maks", f"%{sa.cpu_ort:.0f} / {sa.ram_maks_mb:.0f} MB", f"%{sb.cpu_ort:.0f} / {sb.ram_maks_mb:.0f} MB")
+    konsol.print(t)
+
+    api_a, api_b = Counter(oa.get("api", {})), Counter(ob.get("api", {}))
+    t = Table(title="Hassas API çağrıları (Frida)")
+    for c in ("API", "A", "B", "Fark"):
+        t.add_column(c)
+    for k in sorted(set(api_a) | set(api_b), key=lambda k: -abs(api_b[k] - api_a[k]))[:15]:
+        t.add_row(k, str(api_a[k]), str(api_b[k]), f"{api_b[k] - api_a[k]:+d}")
+    konsol.print(t)
+
+    kon_a, kon_b = Counter(oa.get("kontrol", {})), Counter(ob.get("kontrol", {}))
+    if kon_a or kon_b:
+        t = Table(title="Ortam kontrolleri (uygulama emülatörü sorguluyor mu?)")
+        for c in ("Kontrol", "A", "B"):
+            t.add_column(c)
+        for k in sorted(set(kon_a) | set(kon_b), key=lambda k: -(kon_a[k] + kon_b[k]))[:10]:
+            t.add_row(k, str(kon_a[k]), str(kon_b[k]))
+        konsol.print(t)
+
+    sc_a, sc_b = Counter(oa.get("sc", {})), Counter(ob.get("sc", {}))
+    t = Table(title="Sistem çağrıları (strace), en çok farklananlar")
+    for c in ("Çağrı", "A", "B", "Fark"):
+        t.add_column(c)
+    for k in sorted(set(sc_a) | set(sc_b), key=lambda k: -abs(sc_b[k] - sc_a[k]))[:10]:
+        t.add_row(k, str(sc_a[k]), str(sc_b[k]), f"{sc_b[k] - sc_a[k]:+d}")
+    konsol.print(t)
+
+    ag_a, ag_b = oa.get("ag", {}), ob.get("ag", {})
+    t = Table(title="Ağ (Frida seviyesi)")
+    for c in ("", "A", "B"):
+        t.add_column(c)
+    for k in ("dns_sayi", "connect_sayi", "url_sayi", "gonderilen_bayt"):
+        t.add_row(k, str(ag_a.get(k, 0)), str(ag_b.get(k, 0)))
+    konsol.print(t)
+
+    sadece_b = sorted(k for k in api_b if api_b[k] and not api_a[k])
+    sadece_a = sorted(k for k in api_a if api_a[k] and not api_b[k])
+    konsol.print(f"[bold]Sadece B'de görülen davranış ({len(sadece_b)}):[/bold] {', '.join(sadece_b) or '-'}")
+    konsol.print(f"[bold]Sadece A'da görülen davranış ({len(sadece_a)}):[/bold] {', '.join(sadece_a) or '-'}")
+    konsol.print(f"\nHam kayıtlar: {Path(sa.ham_dizin).parent}")
+
+
+@app.command("calistir")
+def calistir(cift: int = typer.Option(None, help="Paralel emülatör çifti sayısı (varsayılan: .env CIFT_SAYISI)")):
+    """Toplu analiz: her çift için ayrı bir worker süreci açar. Ctrl+C ile güvenle durur, kaldığı yerden devam eder."""
+    import multiprocessing as mp
+    from .emulator.worker import worker_dongusu
+    n = cift or ayarlar().cift_sayisi
+    konsol.print(f"{n} emülatör çifti başlatılıyor ({2 * n} emülatör). Panel: http://localhost:8000")
+    surecler = [mp.Process(target=worker_dongusu, args=(i,), name=f"cift{i}") for i in range(n)]
+    for i, p in enumerate(surecler):
+        p.start()
+        import time; time.sleep(20)  # emülatörler aynı anda açılıp diski boğmasın
+    for p in surecler:
+        p.join()
+
+
+@app.command("tekrar-kosusu")
+def tekrar_kosusu(apk_sayisi: int = 10, tekrar: int = 3):
+    """Tekrarlanabilirlik deneyi: seçilen APK'lar aynı ortamda birden çok kez analiz edilir."""
+    _deney_kosusu(apk_sayisi, tekrar_sayisi=tekrar, sure=None)
+
+
+@app.command("sure-kosusu")
+def sure_kosusu(apk_sayisi: int = 30):
+    """Süre deneyi: küçük örneklem 300 sn analiz edilir (60 sn, 180'lik koşulardan kesitle elde edilir)."""
+    _deney_kosusu(apk_sayisi, tekrar_sayisi=1, sure=300)
+
+
+def _deney_kosusu(apk_sayisi: int, tekrar_sayisi: int, sure: int | None):
+    _log_ayarla(False)
+    from sqlalchemy import text
+    from .db.modeller import Apk
+    from .db.oturum import motor, oturum
+    from .emulator.worker import _emulatorleri_ac, _kapat, apk_hazirla, cift_analiz
+    with motor().connect() as c:
+        shalar = [r[0] for r in c.execute(text(
+            "SELECT a.sha256 FROM apk a JOIN kosu k ON k.sha256=a.sha256 AND k.tekrar=0 AND k.durum='basarili' "
+            "GROUP BY a.sha256, a.etiket HAVING count(*)=2 ORDER BY a.etiket, md5(a.sha256) LIMIT :n"), {"n": apk_sayisi})]
+    gecici = ayarlar().data_dir / "tmp" / "deney"
+    gecici.mkdir(parents=True, exist_ok=True)
+    a, b = _emulatorleri_ac(0)
+    try:
+        for sha in shalar:
+            with oturum() as s:
+                apk = s.get(Apk, sha)
+            yol = apk_hazirla(apk, gecici)
+            for t in range(1, tekrar_sayisi + 1):
+                sa, sb = cift_analiz(a, b, apk, yol, sure=sure, tekrar=t if sure is None else 0)
+                konsol.print(f"{sha[:10]} tekrar={t} A={sa.durum} B={sb.durum}")
+    finally:
+        _kapat(a, b)
+
+
+# ============================== Özellik ve model ==============================
+@app.command("ozellik-cikar")
+def ozellik_cikar(yeniden: bool = typer.Option(False, "--yeniden", help="Hepsini baştan çıkar")):
+    """Ham kayıtlardan (strace, Frida, pcap) özellik çıkarır ve veritabanına yazar."""
+    _log_ayarla(False)
+    from .ozellik.cikarim import hepsini_cikar
+    konsol.print(f"[green]{hepsini_cikar(yeniden)} koşunun özellikleri çıkarıldı.[/green]")
+
+
+@app.command("egit")
+def egit(hizli: bool = typer.Option(False, "--hizli", help="Sadece 2 algoritma (hızlı deneme)")):
+    """Bütün deneyler: küme×algoritma, eşik/kalibrasyon, ablation, 6 sınıf, ortam dedektörü,
+    saklanma, ağ doğrulama, kaynak kullanımı, SHAP. Çıktı: sonuclar/rapor.md"""
+    _log_ayarla(False)
+    from .model.egitim import tum_deneyler
+    tum_deneyler(hizli)
+
+
+@app.command("sure-deneyi")
+def sure_deneyi_cmd():
+    """60 / 180 / 300 sn karşılaştırması (önce sure-kosusu + ozellik-cikar)."""
+    _log_ayarla(False)
+    from .model.egitim import sure_deneyi
+    sure_deneyi()
+
+
+@app.command("tekrar-deneyi")
+def tekrar_deneyi_cmd():
+    """Tekrarlanabilirlik analizi (önce tekrar-kosusu + ozellik-cikar)."""
+    _log_ayarla(False)
+    from .model.egitim import tekrarlanabilirlik
+    tekrarlanabilirlik()
+
+
+if __name__ == "__main__":
+    app()
