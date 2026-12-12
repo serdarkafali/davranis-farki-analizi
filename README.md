@@ -1,11 +1,16 @@
 # Farklı Android Analiz Ortamlarında Davranış Farklılıklarının Tespiti
+
+[![CI](https://github.com/serdarkafali/davranis-farki-analizi/actions/workflows/ci.yml/badge.svg)](https://github.com/serdarkafali/davranis-farki-analizi/actions/workflows/ci.yml)
+
+> **Belgeler:** [Mimari](docs/mimari.md) · [Yol haritası](docs/yol-haritasi.md) · [Karar kayıtları (ADR)](docs/adr/) · [Katkı rehberi](CONTRIBUTING.md)
+> **Sürümler:** `v1.0-sunum` sunumda gösterilen sürümdür (commit `f74c14f`). Geliştirme `main` üzerinde sürer.
 BMT440 Mobil Güvenlik — Serdar Kafalı, Harun Reşit Mercan, Enes Özmekik
 
 Aynı APK, birbirinin tıpatıp aynısı olan iki emülatörde aynı anda ve aynı Monkey seed'i ile 180 sn çalıştırılır.
 - **Ortam A:** standart emülatör
 - **Ortam B:** aynı imaj + gerçek kullanıcı izleri (rehber, SMS, arama kaydı, fotoğraf, pil) + Frida ile cihaz kimliği sahteleme (Samsung S21, Turkcell SIM, QEMU izleri gizli)
 
-Her iki ortamda strace, Frida ve ağ kayıtları toplanır. Bu kayıtlardan davranış fark vektörü (D = B − A) çıkarılır ve makine öğrenmesiyle sınıflandırma yapılır.
+Her iki ortamda strace, Frida ve ağ kayıtları toplanır. Bu kayıtlardan davranış fark vektörü (D = log1p(B) − log1p(A), bkz. [ADR-0004](docs/adr/0004-ortam-farki-vektoru.md)) çıkarılır ve makine öğrenmesiyle sınıflandırma yapılır.
 
 ## Mimari
 ```
