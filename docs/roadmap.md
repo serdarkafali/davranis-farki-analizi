@@ -20,7 +20,7 @@ Every critique from the instructor is one row; the closing status goes into the 
 | Show train/test times, epochs and curves | Per-fold timing and repeated CV (done, `dfa degerlendir`); early stopping and learning curves next | M1 | In progress |
 | Same package must not appear in several versions | Deduplicate by package at load time and fail on duplicates | M3 (data), M1 (filter existing data) | Open |
 | Benign and malicious counts must be equal | Balancing, per-family cap | M3 | Open |
-| 1100 → 895 → 395 is inconsistent | Auto-generated data funnel; group count shown separately and explained | M1 | Open |
-| Family distribution, stage by stage | Family × stage table (downloaded / compatible / ran / entered model) | M1 | Open |
+| 1100 → 895 → 395 is inconsistent | Auto-generated data funnel (`dfa veri-hunisi`); group count shown separately and explained | M1 | Implemented, awaiting real run |
+| Family distribution, stage by stage | Family × stage table (`dfa veri-hunisi`: downloaded / compatible / queued / ran / in model) | M1 | Implemented, awaiting real run |
 | "I want to run it the way you do" | `make setup`, `dfa doctor`, demo with sample data | M3 | Open |
 | "Why do you subtract from average 10?" | log1p explanation with a worked example (ADR-0004) | M0 | Written |

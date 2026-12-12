@@ -399,6 +399,16 @@ def degerlendir(
     run(model, fast=hizli)
 
 
+@app.command("veri-hunisi")
+def veri_hunisi():
+    """Veri akış hunisi: indirilen → uyumlu → kuyrukta → A ve B'de başarılı → modelde.
+    Aile × aşama tablosu, elenme nedenleri, paket tekrarları. Çıktı: sonuclar/veri/veri_hunisi.md"""
+    _log_ayarla(False)
+    from .report.funnel import run
+
+    run()
+
+
 @app.command("sure-deneyi")
 def sure_deneyi_cmd():
     """60 / 180 / 300 sn karşılaştırması (önce sure-kosusu + ozellik-cikar)."""
