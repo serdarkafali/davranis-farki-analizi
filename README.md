@@ -1,78 +1,103 @@
-# Farklı Android Analiz Ortamlarında Davranış Farklılıklarının Tespiti
+# Detecting Behavioural Differences of Android Apps Across Analysis Environments
+
+*(Turkish title: Farklı Android Analiz Ortamlarında Davranış Farklılıklarının Tespiti)*
 
 [![CI](https://github.com/serdarkafali/davranis-farki-analizi/actions/workflows/ci.yml/badge.svg)](https://github.com/serdarkafali/davranis-farki-analizi/actions/workflows/ci.yml)
 
-> **Belgeler:** [Mimari](docs/mimari.md) · [Yol haritası](docs/yol-haritasi.md) · [Karar kayıtları (ADR)](docs/adr/) · [Katkı rehberi](CONTRIBUTING.md)
-> **Sürümler:** `v1.0-sunum` sunumda gösterilen sürümdür (commit `f74c14f`). Geliştirme `main` üzerinde sürer.
-BMT440 Mobil Güvenlik — Serdar Kafalı, Harun Reşit Mercan, Enes Özmekik
+BMT440 Mobile Security course project: Serdar Kafalı, Harun Reşit Mercan, Enes Özmekik.
 
-Aynı APK, birbirinin tıpatıp aynısı olan iki emülatörde aynı anda ve aynı Monkey seed'i ile 180 sn çalıştırılır.
-- **Ortam A:** standart emülatör
-- **Ortam B:** aynı imaj + gerçek kullanıcı izleri (rehber, SMS, arama kaydı, fotoğraf, pil) + Frida ile cihaz kimliği sahteleme (Samsung S21, Turkcell SIM, QEMU izleri gizli)
+> **Docs:** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Decision records (ADR, Turkish)](docs/adr/) · [Contributing](CONTRIBUTING.md)
+> **Versions:** the code shown in the course presentation is the `v1` snapshot (first commit after the initial README). Development continues on `main`.
 
-Her iki ortamda strace, Frida ve ağ kayıtları toplanır. Bu kayıtlardan davranış fark vektörü (D = log1p(B) − log1p(A), bkz. [ADR-0004](docs/adr/0004-ortam-farki-vektoru.md)) çıkarılır ve makine öğrenmesiyle sınıflandırma yapılır.
+The same APK runs for 180 s in two identical emulators at the same time, with the same Monkey seed.
 
-## Mimari
+- **Environment A:** a standard emulator.
+- **Environment B:** the same image plus realistic user traces (contacts, SMS, call log, photos,
+  battery) and Frida-based device-identity spoofing (Samsung S21, Turkcell SIM, QEMU traces hidden).
+
+strace, Frida and network records are collected in both environments. A behaviour difference vector
+(`D = log1p(B) − log1p(A)`, see [ADR-0004](docs/adr/0004-ortam-farki-vektoru.md)) is built from them and a machine-learning
+model classifies each APK.
+
+## Architecture
+
 ```
-            ┌──────────────────────── Ana bilgisayar (Docker) ───────────────────────┐
-APK'lar ──► │ PostgreSQL (apk + kosu tabloları, iş kuyruğu)   Panel :8000 (izleme+APK) │
-            └──────────────▲──────────────────────────────────────────▲───────────────┘
-                           │ FOR UPDATE SKIP LOCKED                   │ APK indirme
-   Her bilgisayar:  worker (çift 0) ... worker (çift N-1)  ◄──────────┘
-                     │  Emülatör A ──┐  aynı AVD, -read-only, temiz_A / temiz_B snapshot
-                     │  Emülatör B ──┘  Frida ajanı + strace + -tcpdump, aynı seed Monkey
-                     └► Sahte ağ (Docker): DNS -> 10.0.2.2, HTTP/HTTPS 200 OK (kontrollü, deterministik)
-Sonra: ozellik-cikar -> egit -> sonuclar/rapor.md + grafikler
+            ┌────────────────────── Main machine (Docker) ──────────────────────────┐
+APKs ─────► │ PostgreSQL (apk + kosu tables, job queue)   Panel :8000 (monitor+APKs) │
+            └──────────────▲──────────────────────────────────────────▲──────────────┘
+                           │ FOR UPDATE SKIP LOCKED                   │ APK download
+   Every machine:   worker (pair 0) ... worker (pair N-1)  ◄─────────┘
+                     │  Emulator A ──┐  same AVD, -read-only, temiz_A / temiz_B snapshots
+                     │  Emulator B ──┘  Frida agent + strace + -tcpdump, same-seed Monkey
+                     └► Fake network (Docker): DNS -> 10.0.2.2, HTTP/HTTPS 200 OK (controlled, deterministic)
+Then: ozellik-cikar -> egit -> sonuclar/rapor.md + plots
 ```
 
-## Hocanın maddeleri → nerede karşılanıyor
-| # | İster | Kod |
+See [docs/architecture.md](docs/architecture.md) for the full diagram.
+
+## Instructor requirements → where they are met
+
+| # | Requirement | Code |
 |---|---|---|
-| 1 | Ortam farkı dışında her şey aynı | `emulator/yonetici.py`: tek AVD, `-read-only` kopyalar, aynı RAM/CPU |
-| 2 | 180 sn + aynı Monkey seed | `kosucu.py`: `monkey_seed(sha256)`, `ANALIZ_SURESI` |
-| 3 | Frida, strace, ağ ayrı kayıt | `data/runs/<sha>/<A|B>/frida.jsonl.gz, strace.txt.gz, meta.json` + pcap |
-| 4 | Fark vektörü | `model/veri.py`: `D = log1p(B) − log1p(A)` |
-| 5 | İyi huylularla doğrulama | `egitim.py`: fark kalibrasyonu, saklanma analizi, ortam dedektörü, ağ doğrulama |
-| 6 | Temiz başlangıç | Her APK'dan önce `snapshot load temiz_<ortam>` |
-| 7 | İzole ve kontrollü ağ | `docker/sahte_ag` + emülatör içi iptables |
-| 8 | SHA-256 + ortam kimliği eşleşmesi | `kosu` tablosu: `(sha256, ortam, tekrar, sure_hedef)` benzersiz |
-| 9 | Başarısız/eksik ayrı | `kosu.durum` (basarili / eksik / basarisiz) + `basarisiz_indirmeler.csv` |
-| 10 | Train/test sızıntısı yok | Paket adı ve imza sertifikasıyla grup (`grup_id`) + StratifiedGroupKFold |
-| 11 | Accuracy, Precision, Recall, F1, CM | `egitim.py` + `karisiklik_*.png` |
-| 12 | Kod + çıktı + sonuç | Bu repo + `data/` + `sonuclar/` |
+| 1 | Everything identical except the studied difference | `emulator/yonetici.py`: single AVD, `-read-only` copies, same RAM/CPU |
+| 2 | 180 s + same Monkey seed | `kosucu.py`: `monkey_seed(sha256)`, `ANALIZ_SURESI` |
+| 3 | Frida, strace, network recorded separately | `data/runs/<sha>/<A\|B>/frida.jsonl.gz, strace.txt.gz, meta.json` + pcap |
+| 4 | Difference vector | `model/veri.py`: `D = log1p(B) − log1p(A)` |
+| 5 | Validate with benign apps | `egitim.py`: difference calibration, hiding analysis, environment detector, network validation |
+| 6 | Clean start | `snapshot load temiz_<env>` before every APK |
+| 7 | Isolated VM, controlled network | `docker/sahte_ag` + in-emulator iptables |
+| 8 | Match by SHA-256 + environment ID | `kosu` table: `(sha256, ortam, tekrar, sure_hedef)` is unique |
+| 9 | Failed/incomplete stored separately | `kosu.durum` (basarili / eksik / basarisiz) + `basarisiz_indirmeler.csv` |
+| 10 | No train/test leakage | Group by package name and signing certificate (`grup_id`) + StratifiedGroupKFold |
+| 11 | Accuracy, Precision, Recall, F1, confusion matrix | `egitim.py` + `karisiklik_*.png` |
+| 12 | Code + outputs + results | This repo + `data/` + `sonuclar/` |
 
-Öneriler: SHAP (`shap_ozet.png`), ablation (`3_ablation.csv`), süre (`sure-kosusu` + `sure-deneyi`), kaynak (`8_kaynak.csv`), tekrarlanabilirlik (`tekrar-kosusu` + `tekrar-deneyi`).
+Extras: SHAP (`shap_ozet.png`), ablation (`3_ablation.csv`), timing (`sure-kosusu` + `sure-deneyi`),
+source check (`8_kaynak.csv`), repeatability (`tekrar-kosusu` + `tekrar-deneyi`).
 
-## Kurulum (Windows, her bilgisayar)
-1. Python 3.12 + `pip install -r requirements.txt` (PyCharm'da .venv)
+> The CLI commands and module names are still Turkish (the v1 names). They will be renamed to
+> English in a separate change ([ADR-0006](docs/adr/0006-adlandirma-ve-dil-politikasi.md)).
+
+## Development
+
+```bash
+make setup    # install dependencies (uv) and pre-commit hooks
+make check    # ruff + mypy, same as CI
+make test     # unit tests
+```
+
+## Setup (Windows, every machine)
+
+1. Python 3.12 + `pip install -r requirements.txt` (a `.venv` in PyCharm), or `uv sync`.
 2. Android Studio → SDK Manager:
    - SDK Platforms → Android 11.0 (R) → **Google APIs Intel x86_64 Atom System Image**
    - SDK Tools → **Android SDK Command-line Tools (latest)**, Android Emulator, Platform-Tools
-3. Docker Desktop
-4. `copy .env.example .env` ve düzenle
+3. Docker Desktop.
+4. `copy .env.example .env` and edit it.
 
-## Çalıştırma sırası
+## Run order
+
 ```powershell
-# 0) Veri (yapıldı)
+# 0) Data (done)
 python -m dfa veri-indir
 
-# 1) Backend (ana bilgisayar)
+# 1) Backend (main machine)
 docker compose --profile merkez --profile ag up -d --build
 python -m dfa db-kur
 
-# 2) Emülatör snapshot'ları (her bilgisayarda bir kez)
+# 2) Emulator snapshots (once per machine)
 python -m dfa emu-hazirla
-python -m dfa emu-test          # 30 sn'lik duman testi
+python -m dfa emu-test          # 30 s smoke test
 
-# 3) Toplu analiz (Ctrl+C ile durur, tekrar çalıştırınca kaldığı yerden devam eder)
+# 3) Bulk analysis (Ctrl+C stops it; running again resumes where it left off)
 python -m dfa calistir
-python -m dfa durum             # ya da http://localhost:8000
+python -m dfa durum             # or http://localhost:8000
 
-# 4) Özellik + model
+# 4) Features + model
 python -m dfa ozellik-cikar
 python -m dfa egit              # sonuclar/rapor.md
 
-# 5) Ek deneyler (küçük örneklem)
+# 5) Extra experiments (small samples)
 python -m dfa tekrar-kosusu --apk-sayisi 10 --tekrar 3
 python -m dfa sure-kosusu --apk-sayisi 30
 python -m dfa ozellik-cikar
@@ -80,18 +105,22 @@ python -m dfa tekrar-deneyi
 python -m dfa sure-deneyi
 ```
 
-## Kod yapısı
+## Code layout
+
 ```
-ajanlar/            Frida ajanı (cekirdek.js) + derlenmiş paketler (ortam_a/b.bundle.js)
-docker/sahte_ag     Kontrollü ağ: sahte DNS + HTTP/HTTPS
-docker/panel        İzleme paneli + APK dağıtımı (FastAPI)
-dfa/dataset         MalwareBazaar + F-Droid otomatik indirme, SDK/ABI filtresi
-dfa/db              PostgreSQL şeması, iş kuyruğu, manifest yükleme ve gruplama
-dfa/emulator        adb, emülatör/snapshot yönetimi, tek koşu, çift worker
-dfa/ozellik         strace / Frida / pcap özellik çıkarımı
-dfa/model           Fark vektörü, modeller, eşik ayarı, deneyler, SHAP
+ajanlar/            Frida agent (cekirdek.js) + compiled bundles (ortam_a/b.bundle.js)
+docker/sahte_ag     Controlled network: fake DNS + HTTP/HTTPS
+docker/panel        Monitoring panel + APK distribution (FastAPI)
+dfa/dataset         MalwareBazaar + F-Droid download, SDK/ABI filter
+dfa/db              PostgreSQL schema, job queue, manifest loading and grouping
+dfa/emulator        adb, emulator/snapshot management, single run, paired workers
+dfa/ozellik         strace / Frida / pcap feature extraction
+dfa/model           Difference vector, models, threshold tuning, experiments, SHAP
 ```
 
-## Güvenlik notları
-- Zararlılar diskte şifreli ZIP olarak durur (şifre: `infected`). Sadece analiz anında `data/tmp` klasörüne açılır ve analizden sonra silinir. Windows Defender bu dosyaları silerse `data\tmp` klasörünü Defender istisnasına ekleyin.
-- Emülatörün internet çıkışı kapalıdır. Bütün DNS ve HTTP(S) istekleri sahte ağ servisine gider.
+## Safety notes
+
+- Malware is stored as password-protected ZIPs (password: `infected`). It is unpacked into
+  `data/tmp` only during analysis and deleted afterwards. If Windows Defender removes these files,
+  add `data\tmp` to the Defender exclusions.
+- The emulator has no internet access. All DNS and HTTP(S) requests go to the fake network service.

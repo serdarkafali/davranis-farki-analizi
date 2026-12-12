@@ -1,38 +1,45 @@
-# Katkı rehberi
+# Contributing
 
-## Kurulum
+## Setup
 
 ```bash
-make kur        # uv sync + commit öncesi denetimleri etkinleştirir
-make kontrol    # ruff, biçim ve mypy (CI ile aynı)
-make test       # birim testleri
+make setup    # uv sync + enable pre-commit hooks
+make check    # ruff, format check and mypy (same as CI)
+make test     # unit tests
 ```
 
-Windows'ta `make` yoksa Makefile içindeki `uv run ...` komutlarını doğrudan çalıştırın.
+Without `make` (Windows), run the `uv run ...` commands from the Makefile directly.
 
-## Çalışma düzeni
+## Workflow
 
-- `main` her zaman çalışır durumda tutulur; doğrudan push yapılmaz.
-- Her iş kendi branch'inde yapılır: `ozellik/…`, `duzeltme/…`, `chore/…`, `docs/…`.
-- Değişiklikler PR ile gelir, CI yeşil olmadan birleştirilmez.
-- Adlandırma, mantık değişikliği ve biçim düzeltmesi **ayrı** commit'lerde olur.
+- `main` always stays working; no direct pushes.
+- Every piece of work lives on its own branch: `feat/...`, `fix/...`, `chore/...`, `docs/...`.
+- Changes arrive through pull requests and are merged only when CI is green.
+- Renames, logic changes and formatting fixes go into **separate** commits.
 
-## Commit mesajı
+## Commit messages
 
-Başlık Türkçe, emir kipinde ve kısa; gövdede **neden** anlatılır.
+English, imperative mood, short subject; the body explains **why**. Follow
+[Conventional Commits](https://www.conventionalcommits.org/).
 
 ```
-tür: kısa başlık
+type(scope): short subject
 
-Neden yapıldığı ve varsa sonuçlara etkisi.
+Why this was done and, if relevant, how it affects the results.
 ```
 
-Türler: `özellik`, `düzeltme`, `stil`, `test`, `belge`, `araç`, `refaktör`.
+Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `style`, `ci`.
 
-## Kod kuralları (ADR-0006)
+## Language policy (ADR-0006)
 
-- Fonksiyon, sınıf, modül ve değişken adları **İngilizce**; docstring, yorum ve mesajlar **Türkçe**.
-- Davranışı değiştiren her iş için test yazılır. Sonuçları (F1 vb.) etkileyen değişiklik
-  PR açıklamasında belirtilir.
-- Önemli bir teknik karar `docs/adr/0000-sablon.md` şablonuyla ADR olarak kaydedilir.
-- Gizli bilgi (API anahtarı, parola) commit edilmez; `.env` kullanılır.
+- **English:** identifiers, code comments, commit messages, pull requests, issues, README and
+  other documentation.
+- **Turkish:** docstrings and ADRs (`docs/adr/`), because they are written for the course instructor
+  and the team.
+
+## Code rules
+
+- Every behaviour change comes with a test. A change that affects results (F1 etc.) says so in the
+  PR description.
+- A significant technical decision is recorded as an ADR using `docs/adr/0000-sablon.md`.
+- No secrets (API keys, passwords) in commits; use `.env`.

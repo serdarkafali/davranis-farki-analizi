@@ -1,6 +1,6 @@
-# Kurulum: uv run pre-commit install
-# Her commit öncesinde stil ve güvenlik denetimi çalışır; CI ile aynı kurallar ve aynı sürümler
-# (araçlar uv.lock'tan gelir, bu yüzden "local" kancalar kullanılır).
+# Setup: uv run pre-commit install
+# Style and security checks run before every commit with the same rules and versions as CI
+# (tools come from uv.lock, which is why "local" hooks are used).
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
@@ -19,7 +19,7 @@ repos:
         language: system
         types: [python]
       - id: ruff-format
-        name: ruff (biçim)
+        name: ruff (format)
         entry: uv run ruff format
         language: system
         types: [python]

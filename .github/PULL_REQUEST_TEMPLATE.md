@@ -1,15 +1,15 @@
-## Ne değişti ve neden?
+## What changed and why?
 
-<!-- Kısaca: sorun neydi, nasıl çözdünüz? İlgili ADR varsa bağlantı verin. -->
+<!-- Briefly: what was the problem and how does this fix it? Link the related ADR if there is one. -->
 
-## Sonuçlara etkisi
+## Effect on results
 
-- [ ] Modelin ya da özelliklerin çıktısını değiştirmiyor
-- [ ] Değiştiriyor: <!-- hangi metrik, ne kadar? MLflow koşu bağlantısı -->
+- [ ] Does not change model or feature output
+- [ ] Changes it: <!-- which metric, by how much? Link the MLflow run -->
 
-## Kontrol listesi
+## Checklist
 
-- [ ] `make kontrol` ve `make test` geçiyor
-- [ ] Yeni davranış için test eklendi
-- [ ] Kararlar `docs/adr/` altında kayıtlı (gerekiyorsa)
-- [ ] Docstring'ler Türkçe, fonksiyon ve sınıf adları İngilizce
+- [ ] `make check` and `make test` pass
+- [ ] Tests added for new behaviour
+- [ ] Decision recorded under `docs/adr/` (if needed)
+- [ ] Docstrings are in Turkish; everything else (identifiers, comments, docs) is in English

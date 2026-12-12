@@ -1,21 +1,21 @@
-# Sık kullanılan komutlar. Windows'ta: `uv run ...` komutlarını doğrudan yazabilirsiniz.
-.PHONY: kur kontrol test bicim servisler
+# Common commands. On Windows without make, run the `uv run ...` commands directly.
+.PHONY: setup check test format services
 
-kur:            ## Bağımlılıkları kur ve commit öncesi denetimi etkinleştir
+setup:          ## Install dependencies and enable pre-commit hooks
 	uv sync --group dev
 	uv run pre-commit install
 
-kontrol:        ## CI ile aynı denetimler: lint, biçim, tip
+check:          ## Same checks as CI: lint, format, types
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run mypy
 
-test:           ## Birim testleri
+test:           ## Unit tests
 	uv run pytest -m "not integration"
 
-bicim:          ## Biçimi düzelt
+format:         ## Fix formatting
 	uv run ruff check --fix .
 	uv run ruff format .
 
-servisler:      ## Veritabanı, panel ve sahte ağı başlat (ana bilgisayar)
+services:       ## Start database, panel and fake network (main machine)
 	docker compose --profile merkez --profile ag up -d --build
