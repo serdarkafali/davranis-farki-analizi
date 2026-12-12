@@ -386,6 +386,19 @@ def egit(hizli: bool = typer.Option(False, "--hizli", help="Sadece 2 algoritma (
     tum_deneyler(hizli)
 
 
+@app.command("degerlendir")
+def degerlendir(
+    model: str = typer.Option("LightGBM", help="Kullanılacak algoritma"),
+    hizli: bool = typer.Option(False, "--hizli", help="2 tohum, 300 bootstrap (hızlı deneme)"),
+):
+    """Güvenilirlik deneyi: tekrarlı çapraz doğrulama, A vs A+D testi, güven aralığı,
+    aile dışarıda bırakma. Çıktı: sonuclar/m1/m1_rapor.md"""
+    _log_ayarla(False)
+    from .model.reliability import run
+
+    run(model, fast=hizli)
+
+
 @app.command("sure-deneyi")
 def sure_deneyi_cmd():
     """60 / 180 / 300 sn karşılaştırması (önce sure-kosusu + ozellik-cikar)."""
