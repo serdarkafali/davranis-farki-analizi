@@ -246,3 +246,24 @@ class TestManifestYukseltme:
         m.ekle(_s("aa", "iyi", kaynak="fdroid"))
         m.guncelle("AA", vt_durum="temiz", vt_kotu=0)
         assert Manifest(tmp_path / "m.csv").satirlar()[0].vt_durum == "temiz"
+
+
+class TestGeriSarma:
+    def test_sorgu_worker_onekiyle_sinirlanir(self, monkeypatch):
+        gorulen = {}
+
+        class Ses:
+            def execute(self, sorgu, prm):
+                gorulen["sql"], gorulen["prm"] = str(sorgu), prm
+                return SimpleNamespace(rowcount=3)
+
+        import contextlib
+
+        from dfa.db import oturum as o
+
+        monkeypatch.setattr(o, "oturum", lambda: contextlib.nullcontext(Ses()))
+        assert o.yarim_kalanlari_geri_sar("PC1") == 3
+        assert "worker LIKE" in gorulen["sql"] and gorulen["prm"] == {"w": "PC1#%"}
+        assert "deneme-1" in gorulen["sql"]
+        o.yarim_kalanlari_geri_sar()
+        assert "worker LIKE" not in gorulen["sql"]

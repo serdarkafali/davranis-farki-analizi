@@ -82,3 +82,24 @@ def is_bitir(sha256: str, basarili: bool) -> None:
             text("UPDATE apk SET durum='basarisiz' WHERE sha256=:s AND durum='bekliyor' AND deneme>=2"),
             {"s": sha256},
         )
+
+
+def yarim_kalanlari_geri_sar(worker_oneki: str | None = None) -> int:
+    """Yarıda kesilen ('isleniyor' kalmış) APK'ları kuyruğa geri koyar ve deneme sayısını bir azaltır.
+
+    Neden deneme sayısı azalır? Kullanıcı bilgisayarı kullanmak için analizi durdurduğunda yarım kalan
+    iş bir "başarısız deneme" sayılmamalı; aksi hâlde iki kez durdurulan APK kalıcı olarak dışarıda kalırdı.
+    Koşu kayıtları (`kosu` tablosu) bir APK'nın iki ortamı da bitince yazıldığı için yarım iş geride kayıt bırakmaz.
+
+    `worker_oneki` verilirse yalnızca o bilgisayarın işleri geri sarılır (başka bilgisayarın çalışan işine dokunulmaz).
+    """
+    kosul = "AND worker LIKE :w" if worker_oneki else ""
+    prm = {"w": f"{worker_oneki}#%"} if worker_oneki else {}
+    with oturum() as s:
+        return s.execute(
+            text(
+                "UPDATE apk SET durum='bekliyor', deneme=GREATEST(deneme-1, 0) "
+                f"WHERE durum='isleniyor' {kosul}"
+            ),
+            prm,
+        ).rowcount  # type: ignore[attr-defined]  # UPDATE sonucu CursorResult'tır

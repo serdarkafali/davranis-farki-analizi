@@ -217,6 +217,14 @@ def durum():
 
 
 # ============================== Emülatör ==============================
+@app.command("kuyruk-sifirla")
+def kuyruk_sifirla():
+    """Yarım kalan ('isleniyor') APK'ları kuyruğa geri sarar. Analiz çalışmıyorken kullanın."""
+    from .db.oturum import yarim_kalanlari_geri_sar
+
+    konsol.print(f"{yarim_kalanlari_geri_sar()} APK geri sarıldı.")
+
+
 @app.command("emu-hazirla")
 def emu_hazirla(
     cift: int = typer.Option(None, help="Kaç çift için hazırlansın (varsayılan: .env CIFT_SAYISI)"),
@@ -399,9 +407,13 @@ def calistir(
     """Toplu analiz: her çift için ayrı bir worker süreci açar. Ctrl+C ile güvenle durur, kaldığı yerden devam eder."""
     import multiprocessing as mp
 
+    from .db.oturum import yarim_kalanlari_geri_sar
     from .emulator.worker import worker_dongusu
 
     n = cift or ayarlar().cift_sayisi
+    geri = yarim_kalanlari_geri_sar(ayarlar().worker_adi)
+    if geri:
+        konsol.print(f"[yellow]Önceki durdurmadan yarım kalan {geri} APK kuyruğa geri sarıldı.[/yellow]")
     konsol.print(f"{n} emülatör çifti başlatılıyor ({2 * n} emülatör). Panel: http://localhost:8000")
     surecler = [mp.Process(target=worker_dongusu, args=(i,), name=f"cift{i}") for i in range(n)]
     for p in surecler:
