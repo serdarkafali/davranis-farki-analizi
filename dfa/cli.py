@@ -55,14 +55,16 @@ def veri_indir(
 @app.command("apkpure-indir")
 def apkpure_indir(
     hedef: int = typer.Option(150, help="Bu kaynaktan hedef uyumlu iyi huylu APK sayisi"),
-    is_parcacigi: int = typer.Option(4, help="Es zamanli indirme sayisi"),
+    is_parcacigi: int = typer.Option(1, help="Es zamanli indirme sayisi (1 = nazik)"),
+    bekleme: float = typer.Option(4.0, help="Her istekten once beklenecek saniye (rastgele +%50)"),
+    sogutma: float = typer.Option(180.0, help="403/429 gelince herkesin bekleyecegi saniye"),
     ayrinti: bool = typer.Option(False, "--ayrinti", help="Ayrintili log"),
 ):
     """APKPure'dan (ikinci iyi huylu kaynak) duz APK indirir; VirusTotal ile kontrol eder. Kaldigi yerden devam eder."""
     _log_ayarla(ayrinti)
     from .dataset import apkpure
 
-    apkpure.topla(ayarlar(), hedef, is_parcacigi)
+    apkpure.topla(ayarlar(), hedef, is_parcacigi, bekleme, sogutma)
     veri_ozet()
 
 
@@ -147,10 +149,10 @@ def v2_sec(
 
 @app.command("veri-ozet")
 def veri_ozet():
-    """Indirilen veri setinin ozetini gosterir."""
+    """Indirilen (ham) veri setinin ozetini gosterir. Secilmis v2 kumesi icin `v2-sec` ciktisina bakin."""
     from .dataset.manifest import Manifest
 
-    m = Manifest(ayarlar().manifest_yolu)
+    m = Manifest(ayarlar().manifest_ham_yolu)
     satirlar = m.satirlar()
     t = Table(title="Veri seti ozeti")
     for k in ("Etiket", "Toplam", "Uyumlu", "Internet izni olan (uyumlu)"):

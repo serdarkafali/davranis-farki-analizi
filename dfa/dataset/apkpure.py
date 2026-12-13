@@ -19,6 +19,9 @@ from __future__ import annotations
 
 import io
 import logging
+import random
+import threading
+import time
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -38,6 +41,10 @@ URL = "https://d.apkpure.com/b/APK/{paket}?version=latest"
 MAKS_BOYUT = 80 * 1024 * 1024
 ADAY_DOSYASI = Path(__file__).parent / "veri" / "apkpure_adaylar.txt"
 KAYNAK = "apkpure"
+
+
+class EngelDurdur(RuntimeError):
+    """APKPure art arda istekleri reddetti; bugun devam etmek bosuna."""
 
 
 @dataclass(frozen=True)
@@ -142,7 +149,14 @@ def apk_isle(
     return ("uyumlu" if ok else "uyumsuz"), neden
 
 
-def topla(ay: Ayarlar, hedef: int, is_parcacigi: int = 4) -> None:
+def topla(
+    ay: Ayarlar,
+    hedef: int,
+    is_parcacigi: int = 1,
+    bekleme_sn: float = 4.0,
+    sogutma_sn: float = 180.0,
+    en_fazla_engel: int = 5,
+) -> None:
     """APKPure'dan, bu kaynaktan uyumlu `hedef` kadar iyi huylu APK'ya ulaşana dek indirir."""
     manifest = Manifest(ay.manifest_ham_yolu)
     basarisiz = BasarisizKaydi(ay.basarisiz_indirme_yolu)
@@ -165,17 +179,29 @@ def topla(ay: Ayarlar, hedef: int, is_parcacigi: int = 4) -> None:
         hedef,
     )
     engellendi = [0]
+    dur_bitis = [0.0]  # engellenince TUM is parcaciklari bu ana kadar bekler (sogutma)
+    kilit = threading.Lock()
 
     def isle(a: Aday) -> str:
+        bekle = dur_bitis[0] - time.monotonic()
+        if bekle > 0:
+            time.sleep(bekle)
+        time.sleep(bekleme_sn + random.uniform(0, bekleme_sn / 2))  # noqa: S311 - nazik hiz siniri, guvenlik degil
         try:
             veri = indir(http, a.paket)
             sonuc, neden = apk_isle(ay, manifest, veri, KAYNAK, a.kategori, vt)
-        except VtKotaAsildi:
+        except (VtKotaAsildi, EngelDurdur):
             raise
         except httpx.HTTPStatusError as e:
             kod = e.response.status_code
             if kod in (403, 429):
-                engellendi[0] += 1
+                with kilit:
+                    engellendi[0] += 1
+                    dur_bitis[0] = time.monotonic() + sogutma_sn
+                    log.warning("APKPure HTTP %d verdi: %d sn sogutma", kod, int(sogutma_sn))
+                    if engellendi[0] >= en_fazla_engel:
+                        raise EngelDurdur(f"{engellendi[0]} kez engellendi") from e
+                return "engel"  # kalici hata degil: kayda yazilmaz, sonraki calistirmada tekrar denenir
             kalici = "kalici:" if kod in (404, 410) else ""
             basarisiz.ekle(f"pkg:{a.paket}", KAYNAK, f"{kalici}HTTP {kod}")
             return "hata"
@@ -192,7 +218,12 @@ def topla(ay: Ayarlar, hedef: int, is_parcacigi: int = 4) -> None:
         )
     except VtKotaAsildi as e:
         log.error("%s. Komutu yarin tekrar calistirin; kaldigi yerden devam eder (VT onbellegi korunur).", e)
-    if engellendi[0] >= 5:
+    except EngelDurdur as e:
+        log.error(
+            "APKPure engelledi (%s). Biraz (1-2 saat) bekleyip ayni komutu tekrar calistirin; kaldigi yerden devam eder.",
+            e,
+        )
+    if engellendi[0] >= 3:
         log.warning(
             "APKPure %d istegi reddetti (403/429): otomasyon engellenmis olabilir. "
             "APK'lari elle/apkeep ile bir klasore indirip `dfa ice-aktar <klasor>` kullanin.",
