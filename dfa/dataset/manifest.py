@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import csv
 import threading
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +37,8 @@ class ManifestSatiri:
     uyumsuzluk_nedeni: str = ""
     ilk_gorulme: str = ""
     kategori: str = ""  # iyi huylular icin F-Droid kategorisi
+    vt_durum: str = ""  # v2: "temiz" | "zararli" | "bilinmiyor" | "" (kontrol edilmedi)
+    vt_kotu: int = 0  # v2: VirusTotal'da "malicious" diyen motor sayisi
 
 
 ALANLAR = [f.name for f in fields(ManifestSatiri)]
@@ -55,12 +57,48 @@ class Manifest:
         self._satirlar: dict[str, ManifestSatiri] = {}
         if yol.exists():
             with yol.open(newline="", encoding="utf-8") as f:
-                for r in csv.DictReader(f):
+                okuyucu = csv.DictReader(f)
+                eski_baslik = list(okuyucu.fieldnames or [])
+                for r in okuyucu:
                     self._satirlar[r["sha256"]] = _satirdan(r)
+            if eski_baslik != ALANLAR:
+                yedek = yol.with_suffix(".csv.v1yedek")
+                if not yedek.exists():  # eski dosya bir kez yedeklenir; sonra basligi yukseltilir
+                    yedek.write_bytes(yol.read_bytes())
+                self._yeniden_yaz()  # yeni sutunlar eklendiyse dosya tek seferde yukseltilir
         else:
             yol.parent.mkdir(parents=True, exist_ok=True)
             with yol.open("w", newline="", encoding="utf-8") as f:
                 csv.DictWriter(f, fieldnames=ALANLAR).writeheader()
+
+    def _yeniden_yaz(self) -> None:
+        """Basligi guncel `ALANLAR` ile uyumlu hale getirir (eski dosyayi bozmadan: gecici dosya + yer degistirme)."""
+        gecici = self.yol.with_suffix(".csv.tmp")
+        with gecici.open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=ALANLAR)
+            w.writeheader()
+            for satir in self._satirlar.values():
+                w.writerow(asdict(satir))
+        gecici.replace(self.yol)
+
+    def guncelle(self, sha256: str, **alanlar) -> None:
+        """Mevcut bir satirin alanlarini degistirir ve dosyayi yeniden yazar (VirusTotal sonucu gibi)."""
+        with self._kilit:
+            eski = self._satirlar[sha256.lower()]
+            self._satirlar[sha256.lower()] = replace(eski, **alanlar)
+            self._yeniden_yaz()
+
+    def kayitli_paketler(self) -> set[str]:
+        return {s.paket for s in self._satirlar.values() if s.paket}
+
+    def sayi(self, etiket: str, kaynak: str | None = None, sadece_uyumlu: bool = True) -> int:
+        return sum(
+            1
+            for s in self._satirlar.values()
+            if s.etiket == etiket
+            and (kaynak is None or s.kaynak == kaynak)
+            and (s.uyumlu or not sadece_uyumlu)
+        )
 
     def var_mi(self, sha256: str) -> bool:
         return sha256.lower() in self._satirlar
@@ -89,7 +127,7 @@ class Manifest:
 
 
 def _satirdan(r: dict[str, str]) -> ManifestSatiri:
-    tamsayi = {"boyut", "min_sdk", "target_sdk", "izin_sayisi", "internet_izni", "uyumlu"}
+    tamsayi = {"boyut", "min_sdk", "target_sdk", "izin_sayisi", "internet_izni", "uyumlu", "vt_kotu"}
     alanlar: dict[str, Any] = {k: (int(v or 0) if k in tamsayi else v) for k, v in r.items() if k in ALANLAR}
     return ManifestSatiri(**alanlar)
 
@@ -107,3 +145,17 @@ class BasarisizKaydi:
     def ekle(self, sha256: str, kaynak: str, neden: str) -> None:
         with self._kilit, self.yol.open("a", newline="", encoding="utf-8") as f:
             csv.writer(f).writerow([sha256, kaynak, neden[:300]])
+
+    def kalici_paketler(self, kaynak: str) -> set[str]:
+        """Paket adiyla kaydedilen kalici hatalar (`pkg:<paket>` + `kalici:` oneki). Tekrar denenmez."""
+        sonuc: set[str] = set()
+        with self._kilit, self.yol.open(newline="", encoding="utf-8") as f:
+            for satir in csv.reader(f):
+                if (
+                    len(satir) >= 3
+                    and satir[1] == kaynak
+                    and satir[0].startswith("pkg:")
+                    and satir[2].startswith("kalici:")
+                ):
+                    sonuc.add(satir[0][4:])
+        return sonuc

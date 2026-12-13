@@ -60,6 +60,9 @@ class Ayarlar:
     parca: str  # "0/1" = hepsi; "1/3" = 3 makineden 2.'si (SHA tabanlı bölme)
     worker_adi: str
     b_katmanlar: frozenset[str]  # v2: B ortamında açık gerçekçilik katmanları (boş = v1 davranışı)
+    # --- v2 kampanyası ---
+    kampanya: str  # boş = v1; "v2" -> ayrı manifest, ham kayıt ve pcap klasörleri (v1 verisi bozulmaz)
+    vt_api_key: str  # VirusTotal (iyi huylu APK'ların temiz olduğunu doğrulamak için; boşsa kontrol atlanır)
 
     # Türetilen klasörler
     @property
@@ -70,9 +73,23 @@ class Ayarlar:
     def ham_iyi_dir(self) -> Path:
         return self.data_dir / "raw" / "benign"
 
+    def _kampanyali(self, ad: str) -> str:
+        """Kampanya adı varsa klasör/dosya adına eklenir: runs -> runs_v2. Boşsa v1 adı korunur."""
+        return f"{ad}_{self.kampanya}" if self.kampanya else ad
+
+    @property
+    def manifest_ham_yolu(self) -> Path:
+        """İndirilen HER APK (v1 + v2 indirmeleri). İndirme komutları buraya yazar."""
+        return self.data_dir / "manifest.csv"
+
     @property
     def manifest_yolu(self) -> Path:
-        return self.data_dir / "manifest.csv"
+        """Kampanyanın analiz edeceği APK'lar. v1'de ham manifest; v2'de `dfa v2-sec` çıktısı."""
+        return self.data_dir / (f"manifest_{self.kampanya}.csv" if self.kampanya else "manifest.csv")
+
+    @property
+    def vt_onbellek_yolu(self) -> Path:
+        return self.onbellek_dir / "virustotal.jsonl"
 
     @property
     def basarisiz_indirme_yolu(self) -> Path:
@@ -85,11 +102,11 @@ class Ayarlar:
     @property
     def kosu_dir(self) -> Path:
         """Ham analiz kayıtları: data/runs/<sha256>/<A|B>/..."""
-        return self.data_dir / "runs"
+        return self.data_dir / self._kampanyali("runs")
 
     @property
     def pcap_dir(self) -> Path:
-        return self.data_dir / "pcap"
+        return self.data_dir / self._kampanyali("pcap")
 
     @property
     def sonuc_dir(self) -> Path:
@@ -152,6 +169,8 @@ def ayarlar() -> Ayarlar:
         parca=os.getenv("PARCA", "0/1"),
         worker_adi=os.getenv("WORKER_ADI", socket.gethostname()),
         b_katmanlar=parse_layers(os.getenv("B_KATMANLAR"), _bool(os.getenv("B_GERCEKCI"), False)),
+        kampanya=os.getenv("KAMPANYA", "").strip().lower(),
+        vt_api_key=os.getenv("VT_API_KEY", "").strip(),
     )
     for klasor in (a.ham_zararli_dir, a.ham_iyi_dir, a.onbellek_dir, a.kosu_dir, a.pcap_dir, a.avd_home):
         klasor.mkdir(parents=True, exist_ok=True)

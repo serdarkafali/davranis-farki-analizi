@@ -31,3 +31,28 @@ Hocanın sunum geri bildirimi ve kendi incelememiz, v1 verisinin bazı sınırla
 - Hocanın 1., 10. maddeleri ve sunumdaki tutarsızlık eleştirileri doğrudan karşılanır.
 - Bilgisayar süresi v1'in birkaç katı olur; önce 50 APK'lık pilotla süre ölçülür.
 - Enes'in ARM bilgisayarı bu kampanyada kullanılmaz.
+
+## Uygulama notları (veri hattı)
+
+- **Kampanya ayrımı:** `.env` içinde `KAMPANYA=v2` olunca analiz edilecek APK listesi
+  `data/manifest_v2.csv`, ham kayıtlar `data/runs_v2/`, pcap'ler `data/pcap_v2/` olur. İndirme
+  komutları her zaman ham `data/manifest.csv` dosyasına yazar. Böylece v1 sonuçları bozulmaz.
+  Veritabanı ayrı olmalıdır (`DATABASE_URL` ile `dfa_v2`), çünkü `kosu` tablosunun tekillik anahtarı
+  v1 ve v2 B koşularını çakıştırır.
+- **Seçim (`dfa v2-sec`):** uyumlu APK -> paket başına tek APK -> VirusTotal süzgeci -> aile tavanı ->
+  sınıf dengesi. Kurallar sonuçtan bağımsızdır (A/B farkına ya da model skoruna bakmaz); sıralama
+  `SHA-256 + tohum` ile belirlenir, aynı girdi aynı kümeyi verir.
+- **Paket tekrarında hangisi kalır?** Sürüme bakılmaz; anahtarı en küçük olan kalır. "En yeni sürüm"
+  seçmek de sonuca bağlı olmayan bir kural olurdu ama bu, hangi sürümlerin indirilebildiğine bağlı
+  olduğu için tekrarlanabilir değildir.
+- **İyi huylu kaynaklar** eşit paylaştırılır (F-Droid / APKPure); biri tükenirse diğeri doldurur.
+- **APKPure:** yalnızca düz APK alınır; XAPK (bölünmüş paket) reddedilir çünkü hattımız tek APK kurar.
+  Bu, büyük ticari uygulamaları dışarıda bırakır ve veri setindeki "popüler uygulama" oranını
+  düşürür. Bu sınır raporda açıkça yazılacaktır. Engellenirse `dfa ice-aktar <klasör>` ile elle
+  indirilen APK'lar aynı hattan geçirilir.
+- **VirusTotal:** yalnızca SHA-256 sorgulanır (dosya yüklenmez). Tek bir motor bile "malicious"
+  derse APK temiz sayılmaz. VirusTotal'ın tanımadığı dosya `bilinmiyor` olarak kalır ve varsayılan
+  olarak APKPure kaynağından kabul edilmez. Ücretsiz kota (dakikada 4, günde 500) nedeniyle sonuçlar
+  `data/cache/virustotal.jsonl` içinde saklanır; komut kaldığı yerden devam eder.
+- **Kalan kaynak etkisi:** zararlılar hâlâ tek kaynaktan (MalwareBazaar) gelir. Bu yüzden analizde
+  "kaynağı tahmin eden model" (adversarial validation) ayrıca raporlanacaktır.

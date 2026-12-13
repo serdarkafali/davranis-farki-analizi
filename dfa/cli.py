@@ -52,6 +52,99 @@ def veri_indir(
     veri_ozet()
 
 
+@app.command("apkpure-indir")
+def apkpure_indir(
+    hedef: int = typer.Option(150, help="Bu kaynaktan hedef uyumlu iyi huylu APK sayisi"),
+    is_parcacigi: int = typer.Option(4, help="Es zamanli indirme sayisi"),
+    ayrinti: bool = typer.Option(False, "--ayrinti", help="Ayrintili log"),
+):
+    """APKPure'dan (ikinci iyi huylu kaynak) duz APK indirir; VirusTotal ile kontrol eder. Kaldigi yerden devam eder."""
+    _log_ayarla(ayrinti)
+    from .dataset import apkpure
+
+    apkpure.topla(ayarlar(), hedef, is_parcacigi)
+    veri_ozet()
+
+
+@app.command("ice-aktar")
+def ice_aktar(
+    klasor: str = typer.Argument(..., help="*.apk dosyalarinin bulundugu klasor"),
+    kaynak: str = typer.Option("manuel", help="Manifestte yazilacak kaynak adi (ornek: apkeep)"),
+):
+    """Elle ya da apkeep ile indirilmis iyi huylu APK'lari ayni hattan (uyumluluk + VirusTotal) gecirir."""
+    from pathlib import Path
+
+    from .dataset import apkpure
+
+    yol = Path(klasor)
+    if not yol.is_dir():
+        raise typer.BadParameter(f"klasor bulunamadi: {klasor}")
+    sonuc = apkpure.klasorden_aktar(ayarlar(), yol, kaynak)
+    typer.echo(f"Sonuc: {sonuc}")
+
+
+@app.command("vt-kontrol")
+def vt_kontrol(
+    sinir: int = typer.Option(0, help="En fazla kac APK sorgulansin (0 = hepsi; gunluk kota 500)"),
+):
+    """Manifestteki iyi huylu APK'larin VirusTotal durumunu doldurur (yalniz SHA-256 sorgulanir)."""
+    from .dataset.manifest import Manifest
+    from .dataset.virustotal import VtIstemci, VtKotaAsildi
+
+    ay = ayarlar()
+    if not ay.vt_api_key:
+        raise typer.BadParameter("VT_API_KEY .env icinde tanimli degil")
+    m = Manifest(ay.manifest_ham_yolu)
+    vt = VtIstemci(ay.vt_api_key, onbellek=ay.vt_onbellek_yolu)
+    bekleyen = [s for s in m.satirlar() if s.etiket == "iyi" and s.uyumlu and not s.vt_durum]
+    if sinir:
+        bekleyen = bekleyen[:sinir]
+    typer.echo(f"{len(bekleyen)} APK sorgulanacak (dakikada ~4; durdurulursa kaldigi yerden devam eder)")
+    try:
+        for s in bekleyen:
+            r = vt.sorgula(s.sha256)
+            m.guncelle(s.sha256, vt_durum=r.durum, vt_kotu=r.kotu)
+    except VtKotaAsildi as e:
+        typer.echo(f"Durdu: {e}. Yarin tekrar calistirin.")
+
+
+@app.command("v2-sec")
+def v2_sec(
+    tohum: int = typer.Option(2026, help="Deterministik secim tohumu"),
+    aile_tavani: int = typer.Option(0, help="Zararlilarda aile basina en fazla APK (0 = sinirsiz)"),
+    dengele: bool = typer.Option(True, "--dengele/--dengeleme", help="Iyi ve zararli sayilarini esitle"),
+    vt_bilinmiyor_kabul: bool = typer.Option(False, help="VirusTotal'in tanimadigi APK'lari kabul et"),
+    en_fazla: int = typer.Option(0, help="Her siniftan en fazla kac APK (0 = sinirsiz)"),
+):
+    """Ham manifestten v2 analiz kumesini secer (paket basina 1 APK, esit sinif, VT temiz). KAMPANYA=v2 gerekir."""
+    from .dataset.manifest import Manifest
+    from .dataset.secim import manifeste_yaz, sec
+
+    ay = ayarlar()
+    if not ay.kampanya:
+        raise typer.BadParameter("Once .env icine KAMPANYA=v2 yazin (v1 manifestinin uzerine yazilmasin)")
+    ham = Manifest(ay.manifest_ham_yolu).satirlar()
+    secilen, oz = sec(
+        ham,
+        tohum=tohum,
+        dengele=dengele,
+        aile_tavani=aile_tavani,
+        vt_bilinmiyor_kabul=vt_bilinmiyor_kabul,
+        en_fazla_her_sinif=en_fazla,
+    )
+    hedef_yol = ay.manifest_yolu
+    if hedef_yol.exists():
+        hedef_yol.rename(hedef_yol.with_suffix(".csv.eski"))
+    manifeste_yaz(secilen, Manifest(hedef_yol))
+    typer.echo(
+        f"Aday (uyumlu): {oz.adaylar} | paket tekrari elenen: {oz.paket_tekrari_elenen} | "
+        f"VT elenen: {oz.vt_elenen} | aile tavani elenen: {oz.aile_tavani_elenen} | denge elenen: {oz.dengeleme_elenen}"
+    )
+    typer.echo(f"SECILEN: {oz.secilen}  | iyi kaynaklari: {oz.iyi_kaynaklar}")
+    typer.echo(f"En kalabalik zararli aileler: {oz.zararli_aileler}")
+    typer.echo(f"Yazildi: {hedef_yol}")
+
+
 @app.command("veri-ozet")
 def veri_ozet():
     """Indirilen veri setinin ozetini gosterir."""

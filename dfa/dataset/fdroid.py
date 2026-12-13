@@ -99,7 +99,7 @@ def dengeli_sirala(adaylar: list[FdroidAday], tohum: int = 440) -> list[FdroidAd
 
 
 def topla(ay: Ayarlar, hedef: int, is_parcacigi: int = 6) -> None:
-    manifest = Manifest(ay.manifest_yolu)
+    manifest = Manifest(ay.manifest_ham_yolu)
     basarisiz = BasarisizKaydi(ay.basarisiz_indirme_yolu)
     http = httpx.Client(
         timeout=httpx.Timeout(180.0, connect=20.0),
