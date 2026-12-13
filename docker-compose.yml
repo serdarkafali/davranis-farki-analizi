@@ -22,7 +22,7 @@ services:
     build: ./docker/panel
     profiles: ["merkez"]
     environment:
-      DATABASE_URL: postgresql+psycopg://dfa:dfa@postgres:5432/dfa
+      DATABASE_URL: postgresql+psycopg://dfa:dfa@postgres:5432/${DB_ADI:-dfa}
     ports: ["8000:8000"]
     volumes: ["./data:/veri:ro"]
     depends_on:
