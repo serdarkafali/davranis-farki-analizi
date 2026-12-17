@@ -15,3 +15,9 @@ htmlcov/
 .idea/
 .vscode/
 mlruns/
+
+# Gecici / yedek
+_to_delete/
+*.eski
+*.tmp
+*.v1yedek
