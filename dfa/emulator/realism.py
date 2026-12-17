@@ -81,6 +81,10 @@ def fingerprint_notes(
     if driver is not None:
         notlar.append(f"sensor_tohum={seed_from_sha256(sha256)}")
         notlar.append(f"sensor_komut={driver.sent}")
+        if driver.reconnects:
+            notlar.append(f"sensor_yeniden_baglanma={driver.reconnects}")
+        if driver.skipped:
+            notlar.append(f"sensor_atlanan={driver.skipped}")
         if driver.error:
             notlar.append(f"sensor_hata={driver.error}")
     if bildirilen_ajan is None:

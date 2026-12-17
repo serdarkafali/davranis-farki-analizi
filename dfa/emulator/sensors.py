@@ -150,7 +150,7 @@ class EmulatorConsole:
         self.token_path = token_path or Path.home() / ".emulator_console_auth_token"
         self._sock: socket.socket | None = None
 
-    def _read_until_ok(self, timeout: float = 5.0) -> str:
+    def _read_until_ok(self, timeout: float = 15.0) -> str:
         assert self._sock is not None
         self._sock.settimeout(timeout)
         veri = b""
@@ -203,10 +203,15 @@ def console_commands(f: SensorFrame, send_gps: bool) -> list[str]:
 class SensorDriver(threading.Thread):
     """Senaryoyu gerçek zamanlı olarak emülatöre uygular (arka plan iş parçacığı).
 
-    `stop()` çağrılınca ya da senaryo bitince durur. Bir komut hata verirse senaryo o noktada
-    bırakılır ve `error` alanına yazılır; koşu bu yüzden çökmez (sadece notlara işlenir).
+    `stop()` çağrılınca ya da senaryo bitince durur. Konsol bağlantısı koparsa (emülatör yoğunken
+    `ConnectionResetError`/zaman aşımı olur) bağlantı yeniden kurulur ve komut tekrar denenir; bir komut
+    üç denemede de gitmezse atlanır. Art arda `MAKS_ATLAMA` komut atlanırsa senaryo bırakılır ve `error`
+    alanına yazılır. Koşu hiçbir durumda çökmez; olanlar `sent`, `skipped`, `reconnects`, `error` ile notlara işlenir.
     `clock`/`sleep` test için değiştirilebilir.
     """
+
+    MAKS_ATLAMA = 20
+    DENEME = 3
 
     def __init__(
         self,
@@ -225,15 +230,48 @@ class SensorDriver(threading.Thread):
         self.sleep = sleep
         self.gps_every_s = gps_every_s
         self.sent = 0
+        self.skipped = 0  # üç denemede de gitmeyen komutlar
+        self.reconnects = 0  # konsol bağlantısının yeniden kurulma sayısı
         self.error: str | None = None
         self._stop_event = threading.Event()
 
     def stop(self) -> None:
         self._stop_event.set()
 
+    def _ilk_baglanti(self) -> None:
+        for i in range(self.DENEME):
+            try:
+                self.console.connect()
+            except OSError:
+                if i == self.DENEME - 1:
+                    raise
+                self.sleep(0.5)
+            else:
+                return
+
+    def _gonder(self, komut: str) -> bool:
+        """Komutu gönderir; bağlantı koparsa yeniden bağlanıp en çok `DENEME` kez dener. Gitti mi? döndürür."""
+        for _ in range(self.DENEME):
+            try:
+                self.console.send(komut)
+            except OSError as e:
+                log.debug("sensör komutu başarısız (%s); yeniden bağlanılıyor", e)
+                self.reconnects += 1
+                self.console.close()
+                self.sleep(0.5)
+                try:
+                    self.console.connect()
+                except OSError:
+                    log.debug("yeniden bağlanma başarısız", exc_info=True)
+            else:
+                self.sent += 1
+                return True
+        return False
+
     def run(self) -> None:
         try:
-            self.console.connect()
+            self._ilk_baglanti()
+            ardisik_atlama = 0
             t0 = self.clock()
             last_gps = -math.inf
             last_battery = None
@@ -245,8 +283,13 @@ class SensorDriver(threading.Thread):
                     self.sleep(bekle)
                 send_gps = f.t - last_gps >= self.gps_every_s
                 for k in console_commands(f, send_gps):
-                    self.console.send(k)
-                    self.sent += 1
+                    if self._gonder(k):
+                        ardisik_atlama = 0
+                    else:
+                        self.skipped += 1
+                        ardisik_atlama += 1
+                        if ardisik_atlama >= self.MAKS_ATLAMA:
+                            raise ConnectionError(f"{ardisik_atlama} komut art arda gitmedi")
                 if send_gps:
                     last_gps = f.t
                 if self.set_battery and f.battery_level != last_battery:

@@ -218,11 +218,21 @@ def durum():
 
 # ============================== Emülatör ==============================
 @app.command("kuyruk-sifirla")
-def kuyruk_sifirla():
+def kuyruk_sifirla(
+    sensor_hatali: bool = typer.Option(
+        False,
+        "--sensor-hatali",
+        help="B'de sensör senaryosu yarıda kesilmiş APK'ları da yeniden koşulmak üzere kuyruğa al",
+    ),
+):
     """Yarım kalan ('isleniyor') APK'ları kuyruğa geri sarar. Analiz çalışmıyorken kullanın."""
-    from .db.oturum import yarim_kalanlari_geri_sar
+    from .db.oturum import sensor_hatalilari_kuyruga_al, yarim_kalanlari_geri_sar
 
-    konsol.print(f"{yarim_kalanlari_geri_sar()} APK geri sarıldı.")
+    konsol.print(f"{yarim_kalanlari_geri_sar()} yarım kalan APK geri sarıldı.")
+    if sensor_hatali:
+        konsol.print(
+            f"{sensor_hatalilari_kuyruga_al()} sensör hatalı APK yeniden koşulmak üzere kuyruğa alındı."
+        )
 
 
 @app.command("emu-hazirla")

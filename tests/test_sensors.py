@@ -124,7 +124,7 @@ def test_driver_records_error_instead_of_raising():
         def connect(self):
             raise ConnectionRefusedError("kapalı")
 
-    surucu = SensorDriver(Bozuk(), generate_scenario(1, 5))  # type: ignore[arg-type]
+    surucu = SensorDriver(Bozuk(), generate_scenario(1, 5), sleep=lambda s: None)  # type: ignore[arg-type]
     surucu.run()
     assert surucu.error and "ConnectionRefusedError" in surucu.error
 
@@ -184,3 +184,39 @@ def test_console_raises_on_ko():
     with pytest.raises(OSError, match="reddetti"):
         k.send("foo")
     sunucu.close()
+
+
+def test_driver_reconnects_after_connection_reset_and_keeps_going():
+    class Kopan(_FakeConsole):
+        def __init__(self):
+            super().__init__()
+            self.connects = 0
+            self.once = True
+
+        def connect(self):
+            self.connects += 1
+
+        def send(self, c):
+            if self.once and len(self.commands) == 3:
+                self.once = False
+                raise ConnectionResetError("koptu")
+            return super().send(c)
+
+    frames = generate_scenario(5, duration_s=4, hz=5)
+    konsol = Kopan()
+    surucu = SensorDriver(konsol, frames, clock=lambda: 0.0, sleep=lambda s: None)  # type: ignore[arg-type]
+    surucu.run()
+    assert surucu.error is None and surucu.skipped == 0 and surucu.reconnects == 1
+    assert konsol.connects == 2  # ilk bağlantı + yeniden bağlanma
+    assert surucu.sent == len(konsol.commands) and surucu.sent > len(frames) * 4
+
+
+def test_driver_skips_a_dead_command_but_gives_up_after_many_in_a_row():
+    class Olu(_FakeConsole):
+        def send(self, c):
+            raise TimeoutError("zaman aşımı")
+
+    surucu = SensorDriver(Olu(), generate_scenario(5, duration_s=30), clock=lambda: 0.0, sleep=lambda s: None)  # type: ignore[arg-type]
+    surucu.run()
+    assert surucu.sent == 0 and surucu.skipped == SensorDriver.MAKS_ATLAMA
+    assert surucu.error and "art arda" in surucu.error

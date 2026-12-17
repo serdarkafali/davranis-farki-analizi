@@ -103,3 +103,19 @@ def yarim_kalanlari_geri_sar(worker_oneki: str | None = None) -> int:
             ),
             prm,
         ).rowcount  # type: ignore[attr-defined]  # UPDATE sonucu CursorResult'tır
+
+
+def sensor_hatalilari_kuyruga_al() -> int:
+    """B koşusunda sensör senaryosu yarıda kesilmiş APK'ları kuyruğa geri koyar (A ve B yeniden koşulur).
+
+    Sensör bağlantısı koptuğunda B ortamı senaryonun geri kalanını alamaz; bu koşu "gerçekçi B" sayılamaz.
+    Eski kod sürümünde yeniden bağlanma yoktu, o koşuları tekrarlamak için kullanılır.
+    Yalnızca durumu 'tamam' olan APK'lara dokunur ve çalışan bir iş varken çağrılmamalıdır.
+    """
+    with oturum() as s:
+        return s.execute(
+            text(
+                "UPDATE apk SET durum='bekliyor', deneme=0 WHERE durum='tamam' AND sha256 IN ("
+                "SELECT sha256 FROM kosu WHERE ortam='B' AND tekrar=0 AND hata LIKE '%sensor_hata=%')"
+            )
+        ).rowcount  # type: ignore[attr-defined]
