@@ -174,7 +174,10 @@ def ayarlar() -> Ayarlar:
         parca=os.getenv("PARCA", "0/1"),
         worker_adi=os.getenv("WORKER_ADI", socket.gethostname()),
         b_katmanlar=parse_layers(os.getenv("B_KATMANLAR"), _bool(os.getenv("B_GERCEKCI"), False)),
-        kampanya=os.getenv("KAMPANYA", "").strip().lower(),
+        # "v1" = kampanyasız eski düzen (PowerShell boş değişkeni sildiği için açıkça yazılabilsin diye)
+        kampanya=os.getenv("KAMPANYA", "").strip().lower().replace("v1", "", 1)
+        if os.getenv("KAMPANYA", "").strip().lower() == "v1"
+        else os.getenv("KAMPANYA", "").strip().lower(),
         vt_api_key=os.getenv("VT_API_KEY", "").strip(),
     )
     for klasor in (a.ham_zararli_dir, a.ham_iyi_dir, a.onbellek_dir, a.kosu_dir, a.pcap_dir, a.avd_home):
