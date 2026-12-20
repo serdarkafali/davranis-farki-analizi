@@ -117,6 +117,10 @@ def v2_sec(
     dengele: bool = typer.Option(True, "--dengele/--dengeleme", help="Iyi ve zararli sayilarini esitle"),
     vt_bilinmiyor_kabul: bool = typer.Option(False, help="VirusTotal'in tanimadigi APK'lari kabul et"),
     en_fazla: int = typer.Option(0, help="Her siniftan en fazla kac APK (0 = sinirsiz)"),
+    kaynak: str = typer.Option(
+        "",
+        help="Secimin yapilacagi manifest (bos = ham manifest). Ornek: data/manifest_v2.csv -> v2'nin alt kumesi",
+    ),
 ):
     """Ham manifestten v2 analiz kumesini secer (paket basina 1 APK, esit sinif, VT temiz). KAMPANYA=v2 gerekir."""
     from .dataset.manifest import Manifest
@@ -125,7 +129,14 @@ def v2_sec(
     ay = ayarlar()
     if not ay.kampanya:
         raise typer.BadParameter("Once .env icine KAMPANYA=v2 yazin (v1 manifestinin uzerine yazilmasin)")
-    ham = Manifest(ay.manifest_ham_yolu).satirlar()
+    from pathlib import Path
+
+    kaynak_yol = Path(kaynak) if kaynak else ay.manifest_ham_yolu
+    if not kaynak_yol.exists():
+        raise typer.BadParameter(f"manifest bulunamadi: {kaynak_yol}")
+    if kaynak_yol.resolve() == ay.manifest_yolu.resolve():
+        raise typer.BadParameter("kaynak ile hedef manifest ayni olamaz; KAMPANYA'yi degistirin")
+    ham = Manifest(kaynak_yol).satirlar()
     secilen, oz = sec(
         ham,
         tohum=tohum,

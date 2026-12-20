@@ -277,3 +277,14 @@ def test_sonuc_klasoru_kampanyaya_gore_ayrilir(monkeypatch, tmp_path):
     v2 = SimpleNamespace(kampanya="v2")
     assert c.Ayarlar.sonuc_dir.fget(v1) == tmp_path / "sonuclar"
     assert c.Ayarlar.sonuc_dir.fget(v2) == tmp_path / "sonuclar" / "v2"
+
+
+def test_alt_kume_secimi_ana_kumenin_alt_kumesidir():
+    z = [_s(f"z{i}") for i in range(40)]
+    i = [_s(f"f{k}", "iyi", kaynak="fdroid") for k in range(60)] + [
+        _s(f"a{k}", "iyi", kaynak="apkpure", vt="temiz") for k in range(8)
+    ]
+    ana, _ = sec(z + i, dengele=True)
+    alt, oz = sec(ana, dengele=True, en_fazla_her_sinif=10)
+    assert {x.sha256 for x in alt} <= {x.sha256 for x in ana}
+    assert oz.secilen == {"zararli": 10, "iyi": 10}
