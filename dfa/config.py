@@ -110,7 +110,12 @@ class Ayarlar:
 
     @property
     def sonuc_dir(self) -> Path:
-        return PROJE_KOKU / "sonuclar"
+        """Sonuç klasörü. v1: sonuclar/ (sunumdaki sonuçlar). Kampanya varsa: sonuclar/<kampanya>/ (v1 ezilmez)."""
+        kok = PROJE_KOKU / "sonuclar"
+        if self.kampanya:
+            kok = kok / self.kampanya
+            kok.mkdir(parents=True, exist_ok=True)
+        return kok
 
     @property
     def ajan_dir(self) -> Path:
