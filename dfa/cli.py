@@ -523,13 +523,20 @@ def degerlendir(
 
 
 @app.command("veri-hunisi")
-def veri_hunisi():
+def veri_hunisi(
+    manifest: str = typer.Option("", help="Okunacak manifest dosyası (boş = kampanyanın manifesti)"),
+):
     """Veri akış hunisi: indirilen → uyumlu → kuyrukta → A ve B'de başarılı → modelde.
     Aile × aşama tablosu, elenme nedenleri, paket tekrarları. Çıktı: sonuclar/veri/veri_hunisi.md"""
     _log_ayarla(False)
+    from pathlib import Path
+
     from .report.funnel import run
 
-    run()
+    yol = Path(manifest) if manifest else None
+    if yol is not None and not yol.exists():
+        raise typer.BadParameter(f"manifest bulunamadı: {manifest}")
+    run(yol)
 
 
 @app.command("sure-deneyi")

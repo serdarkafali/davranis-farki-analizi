@@ -146,6 +146,15 @@ class Ayarlar:
         return str(aday)
 
 
+def _kampanya() -> str:
+    """KAMPANYA değeri. "v1" ya da boş = kampanyasız eski düzen.
+
+    "v1" yazılabilmesi şunun için: PowerShell'de `$env:KAMPANYA = ""` değişkeni siler ve .env'deki değer geri gelir.
+    """
+    k = os.getenv("KAMPANYA", "").strip().lower()
+    return "" if k == "v1" else k
+
+
 @lru_cache(maxsize=1)
 def ayarlar() -> Ayarlar:
     load_dotenv(PROJE_KOKU / ".env")
@@ -174,7 +183,7 @@ def ayarlar() -> Ayarlar:
         parca=os.getenv("PARCA", "0/1"),
         worker_adi=os.getenv("WORKER_ADI", socket.gethostname()),
         b_katmanlar=parse_layers(os.getenv("B_KATMANLAR"), _bool(os.getenv("B_GERCEKCI"), False)),
-        kampanya=os.getenv("KAMPANYA", "").strip().lower(),
+        kampanya=_kampanya(),
         vt_api_key=os.getenv("VT_API_KEY", "").strip(),
     )
     for klasor in (a.ham_zararli_dir, a.ham_iyi_dir, a.onbellek_dir, a.kosu_dir, a.pcap_dir, a.avd_home):
