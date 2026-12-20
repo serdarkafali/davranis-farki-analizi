@@ -267,3 +267,13 @@ class TestGeriSarma:
         assert "deneme-1" in gorulen["sql"]
         o.yarim_kalanlari_geri_sar()
         assert "worker LIKE" not in gorulen["sql"]
+
+
+def test_sonuc_klasoru_kampanyaya_gore_ayrilir(monkeypatch, tmp_path):
+    import dfa.config as c
+
+    monkeypatch.setattr(c, "PROJE_KOKU", tmp_path)
+    v1 = SimpleNamespace(kampanya="")
+    v2 = SimpleNamespace(kampanya="v2")
+    assert c.Ayarlar.sonuc_dir.fget(v1) == tmp_path / "sonuclar"
+    assert c.Ayarlar.sonuc_dir.fget(v2) == tmp_path / "sonuclar" / "v2"
