@@ -123,3 +123,10 @@ class TestFingerprintNotes:
     def test_cpu_note_only_when_layer_is_on(self):
         n = fingerprint_notes(frozenset({"gpu"}), False, None, "ab" * 32, ["gpu"], ["gpu"])
         assert not any(x.startswith("cpuinfo_maske") for x in n)
+
+
+def test_yok_eski_bayragi_ezer():
+    from dfa.emulator.layers import parse_layers
+
+    assert parse_layers("yok", eski_bayrak=True) == frozenset()
+    assert parse_layers("", eski_bayrak=True)  # boş = eski bayrak geçerli

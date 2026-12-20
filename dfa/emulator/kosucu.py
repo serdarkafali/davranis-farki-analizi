@@ -339,6 +339,8 @@ def kosu_yap(
             sonuc.notlar.extend(
                 fingerprint_notes(katman, cpu_ok, sensor_surucu, sha256, beklenen, bildirilen) + cihaz_notlari
             )
+        elif ortam == "B":
+            sonuc.notlar.append("katmanlar=yok")  # kontrol koşusu: v1 düzeyinde B
         for k in ("pkill -f com.android.commands.monkey", "pkill -INT strace"):
             with contextlib.suppress(AdbHatasi):
                 adb.kabuk(k, zaman_asimi=15)

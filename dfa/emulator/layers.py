@@ -3,6 +3,7 @@
 `.env` içinde iki yol vardır:
   * `B_KATMANLAR=sensor,cpu,kimlik`  -> yalnızca listelenenler açılır.
   * `B_GERCEKCI=1`                   -> (eski ayar) bütün katmanlar açılır.
+  * `B_KATMANLAR=yok`                -> hepsi kapalı (B_GERCEKCI'yi ezer; kontrol koşusu için).
 Her ikisi de yoksa katman kapalıdır ve B ortamı v1'deki gibi davranır.
 
 Katmanlar iki gruba ayrılır:
@@ -33,6 +34,8 @@ def parse_layers(katmanlar: str | None, eski_bayrak: bool = False) -> frozenset[
         ad_listesi = [a.strip().lower() for a in katmanlar.split(",") if a.strip()]
         if ad_listesi == ["hepsi"]:
             return frozenset(ALL_LAYERS)
+        if ad_listesi == ["yok"]:  # açıkça kapalı (B_GERCEKCI=1 olsa bile); kontrol koşusu için
+            return frozenset()
         bilinmeyen = sorted(set(ad_listesi) - set(ALL_LAYERS))
         if bilinmeyen:
             raise ValueError(f"bilinmeyen B katmanı: {bilinmeyen}; geçerli: {list(ALL_LAYERS)} veya 'hepsi'")
