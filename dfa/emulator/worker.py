@@ -23,6 +23,7 @@ from .kosucu import KosuSonucu, kosu_yap, pcap_yolu
 from .yonetici import Emulator, baslat, cift_portlari
 
 log = logging.getLogger(__name__)
+TAKILMA_PAYI_SN = 600  # analiz süresine eklenen pay; bu sürede bitmeyen ortam "takıldı" sayılır
 YENIDEN_BASLAT_HER = 40  # emülatörler bu kadar APK'da bir yeniden başlatılır (bellek sızıntısına karşı)
 _dur = threading.Event()
 
@@ -104,12 +105,33 @@ def cift_analiz(
     def calis(emu: Emulator):
         sonuclar[emu.ortam] = kosu_yap(emu, apk.sha256, apk.paket, apk_yolu, bariyer, sure, tekrar)
 
-    t = [threading.Thread(target=calis, args=(e,)) for e in (a, b)]
-    for x in t:
-        x.start()
-    for x in t:
-        x.join()
     sure = sure or ayarlar().analiz_suresi
+    t = {e.ortam: threading.Thread(target=calis, args=(e,), daemon=True) for e in (a, b)}
+    for x in t.values():
+        x.start()
+    son = time.time() + sure + TAKILMA_PAYI_SN
+    for x in t.values():
+        x.join(timeout=max(0.0, son - time.time()))
+    takilan = [o for o, x in t.items() if x.is_alive()]
+    if takilan:
+        # Bir ortam (genelde Frida ya da adb çağrısı) sonsuza dek bekliyor. Eskiden bu, çifti saatlerce
+        # durduruyordu. Emülatörleri öldürmek takılan çağrıyı hatayla bitirir; worker döngüsü emülatörlerin
+        # öldüğünü görüp çifti yeniden başlatır.
+        log.warning(
+            "%s: %s ortamı %d sn içinde bitmedi; emülatörler yeniden başlatılacak",
+            apk.sha256[:10],
+            "+".join(takilan),
+            sure + TAKILMA_PAYI_SN,
+        )
+        for e in (a, b):
+            if e.surec:
+                e.surec.kill()
+        for o in takilan:
+            t[o].join(timeout=30)
+            if t[o].is_alive() or o not in sonuclar:
+                sonuclar[o] = KosuSonucu(ortam=o, hata=f"takildi: {sure + TAKILMA_PAYI_SN} sn icinde bitmedi")
+    for o in ("A", "B"):
+        sonuclar.setdefault(o, KosuSonucu(ortam=o, hata="sonuc yok"))
     _db_dene(_kaydet, apk, sonuclar["A"], a, sure, tekrar)
     _db_dene(_kaydet, apk, sonuclar["B"], b, sure, tekrar)
     return sonuclar["A"], sonuclar["B"]
