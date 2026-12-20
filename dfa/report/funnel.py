@@ -214,15 +214,18 @@ def plot_funnel(stage: pd.DataFrame, yol: Path) -> None:
     plt.close()
 
 
-def load_frames() -> Frames:
-    """Manifesti ve veritabanını okuyup `Frames` döndürür (tek veritabanı bağımlı yer)."""
+def load_frames(manifest_yolu: Path | None = None) -> Frames:
+    """Manifesti ve veritabanını okuyup `Frames` döndürür (tek veritabanı bağımlı yer).
+
+    `manifest_yolu` verilirse o dosya okunur (örnek: v1 hunisini v2 indirmeleri karışmadan üretmek için
+    `data/manifest.csv.v1yedek`)."""
     from sqlalchemy import text
 
     from ..config import ayarlar
     from ..dataset.manifest import Manifest
     from ..db.oturum import motor
 
-    satirlar = Manifest(ayarlar().manifest_yolu).satirlar()
+    satirlar = Manifest(manifest_yolu or ayarlar().manifest_yolu).satirlar()
     manifest = pd.DataFrame(
         [
             {"sha256": s.sha256, "etiket": s.etiket, "aile": s.aile, "paket": s.paket, "uyumlu": s.uyumlu}
@@ -241,13 +244,13 @@ def load_frames() -> Frames:
     return Frames(manifest=manifest, apk=apk, runs=runs)
 
 
-def run() -> None:
+def run(manifest_yolu: Path | None = None) -> None:
     """`python -m dfa veri-hunisi`: tüm tabloları `sonuclar/veri/` altına yazar."""
     from ..config import ayarlar
 
     cikti = ayarlar().sonuc_dir / "veri"
     cikti.mkdir(parents=True, exist_ok=True)
-    f = load_frames()
+    f = load_frames(manifest_yolu)
     stage = build_stage_table(f)
     machines = machine_table(f.runs, f.apk)
     stage.to_csv(cikti / "apk_stages.csv", index=False)
