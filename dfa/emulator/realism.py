@@ -42,9 +42,10 @@ def apply_cpu_mask(adb: Adb) -> bool:
         yerel.write_text(fake_cpuinfo(), encoding="utf-8")
         adb.push(yerel, REMOTE_CPUINFO)
     adb.kabuk(f"chmod 644 {REMOTE_CPUINFO}")
-    # /data/local/tmp dosyası "shell_data_file" etiketlidir ve uygulamalar onu OKUYAMAZ (EACCES). Gerçek
-    # /proc/cpuinfo'nun etiketini vermezsek B'de dosya okunamaz hâle gelir: bu da bir emülatör izidir.
-    adb.kabuk(f"chcon u:object_r:proc_cpuinfo:s0 {REMOTE_CPUINFO}")
+    # /data/local/tmp dosyası "shell_data_file" etiketlidir ve uygulamalar onu OKUYAMAZ (EACCES); bu da bir
+    # emülatör izidir. /proc türü bir etiket (proc_cpuinfo) /data'daki dosyaya verilemiyor. "system_file"
+    # verilebilir ve her uygulama okuyabilir (/system altındaki her şey gibi).
+    adb.kabuk(f"chcon u:object_r:system_file:s0 {REMOTE_CPUINFO}")
     adb.kabuk(f"mount -o bind {REMOTE_CPUINFO} /proc/cpuinfo")
     gorulen = adb.kabuk("grep -c Exynos /proc/cpuinfo").strip()
     ok = gorulen.isdigit() and int(gorulen) > 0
