@@ -61,6 +61,9 @@ class Ayarlar:
     worker_adi: str
     b_katmanlar: frozenset[str]  # v2: B ortamında açık gerçekçilik katmanları (boş = v1 davranışı)
     # --- v2 kampanyası ---
+    ag_gercekci: bool  # v3: sahte ağın CA'sı cihaza tanıtılır, "internet var" doğrulanır (A ve B'de aynı)
+    tekrar_sayisi: int  # v3: her APK aynı çiftte art arda kaç kez koşulsun (örnek başına kaçınma skoru için)
+    tetikle: bool  # v3: uygulama başlayınca Erişilebilirlik vb. özel erişimler verilir (A ve B'de aynı)
     kampanya: str  # boş = v1; "v2" -> ayrı manifest, ham kayıt ve pcap klasörleri (v1 verisi bozulmaz)
     vt_api_key: str  # VirusTotal (iyi huylu APK'ların temiz olduğunu doğrulamak için; boşsa kontrol atlanır)
 
@@ -86,6 +89,11 @@ class Ayarlar:
     def manifest_yolu(self) -> Path:
         """Kampanyanın analiz edeceği APK'lar. v1'de ham manifest; v2'de `dfa v2-sec` çıktısı."""
         return self.data_dir / (f"manifest_{self.kampanya}.csv" if self.kampanya else "manifest.csv")
+
+    @property
+    def sahte_ag_kayit_dir(self) -> Path:
+        """docker-compose: ./data/sahte_ag -> konteynerde /kayit (ağ günlüğü ve CA burada)."""
+        return self.data_dir / "sahte_ag"
 
     @property
     def vt_onbellek_yolu(self) -> Path:
@@ -183,6 +191,9 @@ def ayarlar() -> Ayarlar:
         parca=os.getenv("PARCA", "0/1"),
         worker_adi=os.getenv("WORKER_ADI", socket.gethostname()),
         b_katmanlar=parse_layers(os.getenv("B_KATMANLAR"), _bool(os.getenv("B_GERCEKCI"), False)),
+        ag_gercekci=_bool(os.getenv("AG_GERCEKCI"), False),
+        tetikle=_bool(os.getenv("TETIKLE"), False),
+        tekrar_sayisi=max(1, int(os.getenv("TEKRAR_SAYISI", "1"))),
         kampanya=_kampanya(),
         vt_api_key=os.getenv("VT_API_KEY", "").strip(),
     )

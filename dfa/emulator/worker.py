@@ -18,7 +18,7 @@ import pyzipper
 
 from ..config import ayarlar
 from ..db.modeller import Apk, Kosu
-from ..db.oturum import is_al, is_bitir, oturum
+from ..db.oturum import biten_tekrarlar, is_al, is_bitir, oturum
 from .kosucu import KosuSonucu, kosu_yap, pcap_yolu
 from .yonetici import Emulator, baslat, cift_portlari
 
@@ -175,18 +175,35 @@ def worker_dongusu(cift_no: int) -> None:
             t0 = time.time()
             try:
                 yol = apk_hazirla(apk, gecici)
-                sa, sb = cift_analiz(a, b, apk, yol)
-                basarili = sa.durum != "basarisiz" and sb.durum != "basarisiz"
-                _db_dene(is_bitir, apk.sha256, basarili)
-                log.info(
-                    "%s %-8s %-14s A=%s B=%s (%.0f sn)",
-                    apk.sha256[:10],
-                    apk.etiket,
-                    apk.aile[:14],
-                    sa.durum,
-                    sb.durum,
-                    time.time() - t0,
+                # TEKRAR_SAYISI > 1: aynı APK aynı çiftte art arda koşulur (aynı gün, aynı emülatörler).
+                # Önceki bir çalıştırmada biten tekrarlar atlanır; durdur-devam et iş kaybettirmez.
+                biten = (
+                    _db_dene(biten_tekrarlar, apk.sha256, ay.analiz_suresi) if ay.tekrar_sayisi > 1 else set()
                 )
+                basarili = True
+                for t in range(ay.tekrar_sayisi):
+                    if t in biten or _dur.is_set():
+                        continue
+                    sa, sb = cift_analiz(a, b, apk, yol, tekrar=t)
+                    basarili &= sa.durum != "basarisiz" and sb.durum != "basarisiz"
+                    log.info(
+                        "%s %-8s %-14s t=%d A=%s B=%s (%.0f sn)",
+                        apk.sha256[:10],
+                        apk.etiket,
+                        apk.aile[:14],
+                        t,
+                        sa.durum,
+                        sb.durum,
+                        time.time() - t0,
+                    )
+                    if not _canli_mi(a) or not _canli_mi(b):  # gözcü emülatörleri öldürdüyse
+                        _kapat(a, b)
+                        a, b = _emulatorleri_ac(cift_no)
+                if (
+                    _dur.is_set()
+                ):  # durduruldu: tekrarlar eksik olabilir; 'isleniyor' kalır, açılışta geri sarılır
+                    break
+                _db_dene(is_bitir, apk.sha256, basarili)
             except Exception as e:
                 log.exception("APK %s işlenemedi: %s", apk.sha256[:10], e)
                 _db_dene(is_bitir, apk.sha256, False)
