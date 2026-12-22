@@ -119,3 +119,16 @@ def sensor_hatalilari_kuyruga_al() -> int:
                 "SELECT sha256 FROM kosu WHERE ortam='B' AND tekrar=0 AND hata LIKE '%sensor_hata=%')"
             )
         ).rowcount  # type: ignore[attr-defined]
+
+
+def biten_tekrarlar(sha256: str, sure: int) -> set[int]:
+    """Bu APK için iki ortamı da başarısız olmadan kaydedilmiş tekrar numaraları (yeniden koşulmaz)."""
+    with oturum() as s:
+        satirlar = s.execute(
+            text(
+                "SELECT tekrar FROM kosu WHERE sha256=:s AND sure_hedef=:d AND durum<>'basarisiz' "
+                "GROUP BY tekrar HAVING count(DISTINCT ortam)=2"
+            ),
+            {"s": sha256, "d": sure},
+        ).all()
+    return {int(r[0]) for r in satirlar}

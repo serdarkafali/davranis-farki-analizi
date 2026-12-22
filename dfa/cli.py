@@ -556,6 +556,26 @@ def kontrol_karsilastir(
     konsol.print(f"Yazıldı: {yol}")
 
 
+@app.command("ortam-yoklama")
+def ortam_yoklama():
+    """B gerçekten gerçek cihaz gibi mi? Bilinen emülatör kontrollerini A ve B'de uygulamanın içinden çalıştırır.
+    Bir emülatör çifti açar (analiz çalışmıyorken kullanın). Çıktı: sonuclar/<kampanya>/yoklama/yoklama.md"""
+    _log_ayarla(False)
+    from .emulator.yoklama import run
+
+    konsol.print(f"Yazıldı: {run(ayarlar().sonuc_dir / 'yoklama')}")
+
+
+@app.command("kacinma-analizi")
+def kacinma_analizi():
+    """Örnek ve özellik başına kaçınma analizi: B−A özellik testleri (FDR), çökme asimetrisi ve
+    (tekrarlı koşu varsa) Disarm tarzı örnek başına skor. Çıktı: sonuclar/<kampanya>/kacinma/kacinma_rapor.md"""
+    _log_ayarla(False)
+    from .model.evasion import run
+
+    konsol.print(f"Yazıldı: {run(ayarlar().sonuc_dir / 'kacinma')}")
+
+
 @app.command("veri-hunisi")
 def veri_hunisi(
     manifest: str = typer.Option("", help="Okunacak manifest dosyası (boş = kampanyanın manifesti)"),

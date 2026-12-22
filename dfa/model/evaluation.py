@@ -229,11 +229,14 @@ def corrected_resampled_ttest(
     tb = b.table.set_index(["seed", "fold"]).sort_index()
     if not ta.index.equals(tb.index):
         raise ValueError("İki sonuç kümesi aynı tohum ve parçalara sahip olmalı (eşleştirme bozuk).")
-    fark = (tb[metric] - ta[metric]).to_numpy(dtype=float)
+    fark_tum = (tb[metric] - ta[metric]).to_numpy(dtype=float)
+    # Küçük örneklemde bir parça tek sınıflı kalabilir; o parçada AUC tanımsızdır (nan) ve eşleştirmeden çıkar.
+    gecerli = ~np.isnan(fark_tum)
+    fark = fark_tum[gecerli]
     k = len(fark)
     if k < 2:
         raise ValueError("En az 2 eşleşmiş parça gerekir.")
-    oran = float((ta["n_test"] / ta["n_train"]).mean())
+    oran = float((ta["n_test"] / ta["n_train"]).to_numpy()[gecerli].mean())
     var = float(np.var(fark, ddof=1))
     ort = float(fark.mean())
     se = math.sqrt((1 / k + oran) * var)
@@ -247,8 +250,8 @@ def corrected_resampled_ttest(
         yari = float(stats.t.ppf(1 - alpha / 2, df=k - 1) * se)
     return PairedTest(
         metric=metric,
-        mean_a=float(ta[metric].mean()),
-        mean_b=float(tb[metric].mean()),
+        mean_a=float(ta[metric].to_numpy(dtype=float)[gecerli].mean()),
+        mean_b=float(tb[metric].to_numpy(dtype=float)[gecerli].mean()),
         mean_diff=ort,
         t=t,
         p_value=p,
