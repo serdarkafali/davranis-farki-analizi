@@ -533,6 +533,29 @@ def degerlendir(
         run(model, fast=hizli, subset=ad, arm_workers=arm)
 
 
+@app.command("kontrol-karsilastir")
+def kontrol_karsilastir(
+    acik_db: str = typer.Option(
+        "", help="Katmanlar AÇIK kampanyanın veritabanı (boş = DATABASE_URL'in adı dfa_v2)"
+    ),
+    hizli: bool = typer.Option(False, "--hizli", help="2 tohum (hızlı deneme)"),
+):
+    """Aynı APK'larda B katmanları açık (v2) ile kapalı (bu kampanya, v2k) karşılaştırması.
+    KAMPANYA=v2k ve DATABASE_URL=...dfa_v2k ile çalıştırın. Çıktı: sonuclar/<kampanya>/kontrol/kontrol_rapor.md"""
+    _log_ayarla(False)
+    from .model.control import run
+
+    ay = ayarlar()
+    kapali = ay.database_url
+    acik = acik_db or kapali.rsplit("/", 1)[0] + "/dfa_v2"
+    if acik == kapali:
+        raise typer.BadParameter(
+            "Açık ve kapalı veritabanı aynı; DATABASE_URL kontrol kampanyasını (dfa_v2k) göstermeli"
+        )
+    yol = run(acik, kapali, ay.sonuc_dir / "kontrol", seeds=(1, 2) if hizli else (1, 2, 3, 4, 5))
+    konsol.print(f"Yazıldı: {yol}")
+
+
 @app.command("veri-hunisi")
 def veri_hunisi(
     manifest: str = typer.Option("", help="Okunacak manifest dosyası (boş = kampanyanın manifesti)"),

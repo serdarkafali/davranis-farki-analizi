@@ -110,10 +110,13 @@ def _grup(sutun: str) -> str:
     return "api"  # api_*, kontrol_*, uygulama_oldu
 
 
-def veri_kur(tekrar: int = 0, sure: int = 180, kesit: str | None = None, min_belge: int = 5) -> Veri:
-    df = kosulari_oku(tekrar, sure)
-    if df.empty:
-        raise SystemExit("Özelliği çıkarılmış başarılı koşu yok. Önce: python -m dfa ozellik-cikar")
+def vektorlestir(df: pd.DataFrame, kesit: str | None = None, min_belge: int = 5) -> pd.DataFrame:
+    """Koşu satırlarının `ozellikler` JSON'unu sayısal özellik tablosuna çevirir (satır sırası `df` ile aynı).
+
+    Sözlük (arka plan alan adları, en yaygın 300 bigram, en az `min_belge` koşuda görülen sütunlar) verilen
+    satırların hepsinden kurulur. İki kampanyayı karşılaştırırken satırlar birlikte verilmelidir ki iki taraf
+    aynı sütunlarla ölçülsün. Sayımlara `log1p` uygulanır (bkz. ADR-0004).
+    """
     # Arka plan alan adları: koşuların %40'ından fazlasında görünenler (uygulamadan bağımsız sistem trafiği)
     sayac: Counter = Counter()
     for o in df["ozellikler"]:
@@ -133,7 +136,15 @@ def veri_kur(tekrar: int = 0, sure: int = 180, kesit: str | None = None, min_bel
     # çok nadir sütunları at (gürültü)
     belge = (X > 0).sum()
     X = X.loc[:, belge >= min_belge]
-    X = pd.DataFrame(np.log1p(X.clip(lower=0)), index=X.index, columns=X.columns)
+    log.debug("Arka plan alan adı: %d", len(arka_plan))
+    return pd.DataFrame(np.log1p(X.clip(lower=0)), index=X.index, columns=X.columns)
+
+
+def veri_kur(tekrar: int = 0, sure: int = 180, kesit: str | None = None, min_belge: int = 5) -> Veri:
+    df = kosulari_oku(tekrar, sure)
+    if df.empty:
+        raise SystemExit("Özelliği çıkarılmış başarılı koşu yok. Önce: python -m dfa ozellik-cikar")
+    X = vektorlestir(df, kesit, min_belge)
     X.index = pd.MultiIndex.from_arrays([df["sha256"], df["ortam"]])
     A = pd.DataFrame(X.xs("A", level=1))
     B = pd.DataFrame(X.xs("B", level=1))
@@ -150,12 +161,11 @@ def veri_kur(tekrar: int = 0, sure: int = 180, kesit: str | None = None, min_bel
     meta["aile"] = normalize_families(meta["aile"])
     meta["y"] = (meta["etiket"] == "zararli").astype(int)
     log.info(
-        "Model verisi: %d APK (%d zararlı, %d iyi), %d özellik, arka plan alan adı: %d",
+        "Model verisi: %d APK (%d zararlı, %d iyi), %d özellik",
         len(meta),
         meta.y.sum(),
         (1 - meta.y).sum(),
         A.shape[1],
-        len(arka_plan),
     )
     return Veri(
         meta=meta,
