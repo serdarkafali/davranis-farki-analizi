@@ -32,7 +32,7 @@ from .layers import AGENT_LAYERS, APPS, CPU, SENSOR, USER_DATA
 from .persona import apply_user_data, install_persona_apps
 from .realism import apply_cpu_mask, fingerprint_notes, start_sensors
 from .sensors import SensorDriver
-from .tetik import tetikle
+from .tetik import guvenli, tetik_notu, tetikle_once, tetikle_sonra
 from .yonetici import UZAK_DIZIN, Emulator, frida_baslat, strace_yolu
 
 log = logging.getLogger(__name__)
@@ -261,6 +261,10 @@ def kosu_yap(
         ok, mesaj = adb.kur(apk_yolu)
         if not ok:
             raise RuntimeError(f"kurulum: {mesaj}")
+        tetik_sayac: dict[str, int] = {}
+        tetik_hata = ""
+        if ay.tetikle:  # uygulamayı öldürecek izinler başlamadan ÖNCE (bkz. tetik.tetikle_once)
+            tetik_sayac, tetik_hata = guvenli(tetikle_once, adb, paket)
         cihaz = _frida_isit(emu, adb)
         st = strace_yolu(adb)
         uzak_st = f"{UZAK_DIZIN}/dfa_strace.txt"
@@ -308,8 +312,9 @@ def kosu_yap(
         else:
             _strace_bagla(adb, st, uzak_st, pid, sonuc)
         sonuc.notlar.append(f"askida_sn={sonuc.baslangic - t_askiya:.1f}")
-        if ay.tetikle:  # uygulama başladıktan sonra: Erişilebilirlik, bildirim, yönetici, SMS rolü...
-            ortak_notlar += tetikle(adb, paket)
+        if ay.tetikle:  # uygulama başladıktan sonra: Erişilebilirlik, bildirim, yönetici
+            sonra, hata = guvenli(tetikle_sonra, adb, paket)
+            ortak_notlar += tetik_notu(sonra | tetik_sayac, tetik_hata or hata)
         threading.Thread(target=_surec_izleyici, args=(emu, dur, sonuc), daemon=True).start()
 
         # 5) Monkey (aynı seed)

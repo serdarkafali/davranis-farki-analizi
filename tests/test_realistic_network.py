@@ -107,7 +107,7 @@ class TestTetik:
         assert tetik.bilesenler(cikti, "com.a") == ["com.a/.S1", "com.a/com.a.svc.S2"]
         assert tetik.bilesenler(cikti, "com.ab") == []
 
-    def test_tetikle_notu(self):
+    def test_tetikleme_sirasi_ve_notu(self):
         adb = _Adb(
             {
                 "query-services --components -a android.accessibilityservice": "com.m/.Acc\n",
@@ -116,6 +116,18 @@ class TestTetik:
                 "get-role-holders": "com.android.messaging",
             }
         )
-        (not_,) = tetik.tetikle(adb, "com.m")
-        assert not_ == "tetik=erisilebilirlik:1,bildirim:0,yonetici:1,sms_rol:0,appops:5"
+        once = tetik.tetikle_once(adb, "com.m")
+        assert not any(
+            "accessibility" in k or "dpm" in k for k in adb.komutlar
+        )  # servisler başlamadan verilmez
+        assert any("MANAGE_EXTERNAL_STORAGE" in k for k in adb.komutlar)
+        sonra = tetik.tetikle_sonra(adb, "com.m")
+        (not_,) = tetik.tetik_notu(sonra | once)
+        assert not_ == "tetik=erisilebilirlik:1,bildirim:0,yonetici:1,appops:5,sms_rol:0"
         assert "settings put secure enabled_accessibility_services com.m/.Acc" in adb.komutlar
+
+    def test_guvenli_hata_yutar(self):
+        def patla(adb, paket):
+            raise tetik.AdbHatasi("cihaz yok")
+
+        assert tetik.guvenli(patla, _Adb(), "x") == ({}, "cihaz yok")
