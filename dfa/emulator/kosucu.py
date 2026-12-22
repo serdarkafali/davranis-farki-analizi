@@ -27,10 +27,12 @@ import frida
 
 from ..config import ayarlar
 from .adb import AdbHatasi
+from .ag import ca_dosyasi, ca_kur, internet_dogrula
 from .layers import AGENT_LAYERS, APPS, CPU, SENSOR, USER_DATA
 from .persona import apply_user_data, install_persona_apps
 from .realism import apply_cpu_mask, fingerprint_notes, start_sensors
 from .sensors import SensorDriver
+from .tetik import tetikle
 from .yonetici import UZAK_DIZIN, Emulator, frida_baslat, strace_yolu
 
 log = logging.getLogger(__name__)
@@ -226,6 +228,7 @@ def kosu_yap(
     sensor_surucu: SensorDriver | None = None
     katman = ay.b_katmanlar if ortam == "B" else frozenset()  # v2: yalnızca B'de açılır
     cihaz_notlari: list[str] = []
+    ortak_notlar: list[str] = []  # A ve B'de aynı uygulanan adımların notları (ağ, tetikleme)
     ajan_katmanlari: list[list[str] | None] = []
 
     def bariyer_bekle():
@@ -242,6 +245,8 @@ def kosu_yap(
         adb.root()
         _saati_esitle(adb)  # snapshot misafir saatini dondurur; host saatine eşitle
         frida_baslat(adb)
+        if ay.ag_gercekci:  # iki ortamda da aynı: CA tanıtılır, "internet var" doğrulanır
+            ortak_notlar += ["ag=v3", ca_kur(adb, ca_dosyasi(ay.sahte_ag_kayit_dir)), internet_dogrula(adb)]
         if CPU in katman:
             cpu_ok = apply_cpu_mask(adb)  # x86 cpuinfo yerine Exynos görünümü
         if USER_DATA in katman:
@@ -303,6 +308,8 @@ def kosu_yap(
         else:
             _strace_bagla(adb, st, uzak_st, pid, sonuc)
         sonuc.notlar.append(f"askida_sn={sonuc.baslangic - t_askiya:.1f}")
+        if ay.tetikle:  # uygulama başladıktan sonra: Erişilebilirlik, bildirim, yönetici, SMS rolü...
+            ortak_notlar += tetikle(adb, paket)
         threading.Thread(target=_surec_izleyici, args=(emu, dur, sonuc), daemon=True).start()
 
         # 5) Monkey (aynı seed)
@@ -341,6 +348,7 @@ def kosu_yap(
             )
         elif ortam == "B":
             sonuc.notlar.append("katmanlar=yok")  # kontrol koşusu: v1 düzeyinde B
+        sonuc.notlar.extend(ortak_notlar)
         for k in ("pkill -f com.android.commands.monkey", "pkill -INT strace"):
             with contextlib.suppress(AdbHatasi):
                 adb.kabuk(k, zaman_asimi=15)
