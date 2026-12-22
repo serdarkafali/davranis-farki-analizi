@@ -118,7 +118,6 @@ function javaKancalari(sahte, katman) {
     }
     return o.apply(this, args);
   });
-  izle("android.hardware.SensorManager", "getSensorList", "Sensor.getSensorList");
   izle("android.os.Debug", "isDebuggerConnected", "Debug.isDebuggerConnected");
 
   // Hassas davranışlar
@@ -185,9 +184,34 @@ function javaKancalari(sahte, katman) {
       if (kimlikSahte) {
         const k = SENSOR_SAHTE[this.getType()];
         if (k) return k[indeks];
+        // Haritada olmayan türler (yön, yerçekimi...): emülatör izi taşıyan adı temizle.
+        const gercek = String(o.apply(this, args));
+        return indeks === 0 ? gercek.replace(/Goldfish\s*/gi, "") : gercek.replace(/The Android Open Source Project/i, "Samsung Electronics");
       }
       return o.apply(this, args);
     });
+  });
+  // Gerçek bir Galaxy S21'de olmayan emülatör sensörleri (12: bağıl nem, 13: ortam sıcaklığı) B'de görünmez.
+  // Olay iki ortamda da aynı kaydedilir; yalnızca B'de liste/değer değişir.
+  const EMULATOR_SENSORLERI = [12, 13];
+  tumOverloadlar("android.hardware.SensorManager", "getSensorList", function (o, args) {
+    kaydet("kontrol", "Sensor.getSensorList");
+    const liste = o.apply(this, args);
+    if (!kimlikSahte || liste === null) return liste;
+    const Sensor = Java.use("android.hardware.Sensor");
+    const yeni = Java.use("java.util.ArrayList").$new();
+    for (let i = 0; i < liste.size(); i++) {
+      const s = Java.cast(liste.get(i), Sensor);
+      if (!EMULATOR_SENSORLERI.includes(s.getType())) yeni.add(s);
+    }
+    return yeni;
+  });
+  tumOverloadlar("android.hardware.SensorManager", "getDefaultSensor", function (o, args) {
+    if (EMULATOR_SENSORLERI.includes(args[0])) {
+      kaydet("kontrol", "Sensor.getDefaultSensor", args[0]);
+      if (kimlikSahte) return null;
+    }
+    return o.apply(this, args);
   });
   // Geliştirici ayarları: emülatörde USB hata ayıklama açık gelir; gerçek telefonlarda çoğunlukla kapalı.
   const ADB_BAYRAKLARI = ["adb_enabled", "development_settings_enabled"];
