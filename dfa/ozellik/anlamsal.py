@@ -8,7 +8,7 @@ olarak karşılaştırır ve rastgele adları genelleştirir. Burada da öyle:
   yaz:/data/data/<pkt>/files/yuk_a.bin   dosya oluşturma ya da yazma
   sil:... , tasi:... , klasor:...        kalıcı dosya işlemleri
   calistir:/system/bin/id                yeni program başlatma
-  dns:ornek.com , baglan:1.2.3.4:443     ağ hedefleri (loopback ve sistem DNS'i hariç)
+  dns:ornek.com (sorgu ya da istek), baglan:1.2.3.4:443     ağ hedefleri (loopback ve sistem DNS'i hariç)
   api:SmsManager.sendTextMessage         izlenen hassas API
 
 Ortam KONTROLÜ girişimleri (`kontrol_*`) bilerek alınmaz: kontrol A'da da B'de de yapılır; aradığımız,
@@ -22,7 +22,7 @@ import json
 import re
 from pathlib import Path
 
-SURUM = 1  # kurallar değişirse artırılır; eski önbellek dosyaları yeniden hesaplanır
+SURUM = 2  # kurallar değişirse artırılır; eski önbellek dosyaları yeniden hesaplanır
 _CAGRI = re.compile(
     r"\b(openat|open|creat|unlinkat|unlink|renameat2?|rename|mkdirat|mkdir|rmdir|execve|connect)\((.*)$"
 )
@@ -38,6 +38,9 @@ _GURULTU = re.compile(
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _HEX = re.compile(r"[0-9a-fA-F]{12,}")
 _SAYI = re.compile(r"\d+")
+_URL = re.compile(
+    r"^\w+://(?:[^/@]*@)?([A-Za-z][^/:?#]*|\d[^/:?#]*[A-Za-z][^/:?#]*)"
+)  # IP yazılı adresler hariç
 
 
 def yol_genelle(yol: str, paket: str = "") -> str:
@@ -107,6 +110,10 @@ def frida_olaylari(satirlar) -> set[str]:
             olay.add(f"api:{a}")
         elif k == "ag" and a == "dns" and d:
             olay.add("dns:" + d.lower().rstrip("."))
+        elif k == "ag" and a == "url":  # istek atılan sunucu da ulaşılmak istenen addır
+            m = _URL.match(d)
+            if m:
+                olay.add("dns:" + m.group(1).lower().rstrip("."))
     return olay
 
 

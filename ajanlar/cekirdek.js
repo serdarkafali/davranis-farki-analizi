@@ -272,10 +272,29 @@ function sockaddrOku(p) {
   return null;
 }
 function nativeKancalar(sahte) {
-  const gai = libc("getaddrinfo");
-  if (gai) Interceptor.attach(gai, {
-    onEnter(a) { try { if (!a[0].isNull()) kaydet("ag", "dns", a[0].readCString()); } catch (e) {} },
-  });
+  // Java name lookups do not go through getaddrinfo: libcore calls android_getaddrinfofornet directly.
+  // These functions call each other, so only the outermost call on a thread is recorded (no double counting).
+  const dnsDepth = new Map();
+  for (const name of ["getaddrinfo", "android_getaddrinfofornet", "android_getaddrinfofornetcontext"]) {
+    const f = libc(name);
+    if (!f) continue;
+    Interceptor.attach(f, {
+      onEnter(a) {
+        const depth = dnsDepth.get(this.threadId) || 0;
+        dnsDepth.set(this.threadId, depth + 1);
+        if (depth > 0) return;
+        try {
+          const host = a[0].isNull() ? "" : a[0].readCString();
+          if (host && !/^[0-9.]+$/.test(host) && !host.includes(":")) kaydet("ag", "dns", host); // skip IP literals
+        } catch (e) {}
+      },
+      onLeave() {
+        const depth = (dnsDepth.get(this.threadId) || 1) - 1;
+        if (depth > 0) dnsDepth.set(this.threadId, depth);
+        else dnsDepth.delete(this.threadId);
+      },
+    });
+  }
   const conn = libc("connect");
   if (conn) Interceptor.attach(conn, {
     onEnter(a) {

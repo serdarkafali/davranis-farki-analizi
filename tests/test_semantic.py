@@ -50,7 +50,10 @@ def test_frida_olaylari():
             {"k": "ag", "a": "dns", "d": "K.com."},
         )
     ]
-    assert a.frida_olaylari([*satir, "bozuk"]) == {"api:Sms", "dns:k.com"}
+    satir += [
+        json.dumps({"k": "ag", "a": "url", "d": u}) for u in ("https://C2.ru:81/x?y=1", "http://1.2.3.4/a")
+    ]
+    assert a.frida_olaylari([*satir, "bozuk"]) == {"api:Sms", "dns:k.com", "dns:c2.ru"}
 
 
 def test_skor_kararli_farki_yakalar_gurultuyu_yakalamaz():
