@@ -35,6 +35,24 @@ docker compose --profile merkez --profile ag up -d --build
 
 Kontrol: `http://localhost:8000` paneli açılmalı; `dir data\sahte_ag\ca` bir `.0` dosyası göstermeli.
 
+## 1b) Güvenlik (zararlı çalıştırmadan önce ZORUNLU)
+
+**Yönetici** PowerShell'de, proje klasöründe:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\guvenlik.ps1
+```
+
+Emülatörün gerçek internete ve ev ağına çıkışını Windows güvenlik duvarında kapatır (Android Studio emülatörleri de
+internetsiz kalır; geri almak için aynı komutun sonuna `-Kaldir`). Emülatörler hazırlandıktan sonra (adım 2):
+
+```powershell
+.\.venv\Scripts\python.exe -m dfa guvenlik-kontrol
+```
+
+Bütün satırlar GEÇTİ olmadan `calistir` başlamaz. Ayrıntı: [ADR-0013](docs/adr/0013-guvenlik-kilidi-ve-v4.md).
+Zararlı APK'ları asla kendi telefonunuza kurmayın.
+
 ## 2) Veri ve emülatörler (bir kez)
 
 ```powershell
@@ -55,6 +73,9 @@ Her kampanya ayrı veritabanı ve ayrı klasörler kullanır; biri diğerini boz
 | v2 | Paket başına tek APK, eşit sınıf, aile tavanı 30, gerçekçi B (676 APK) | `.env`: `KAMPANYA=v2`, `DATABASE_URL=.../dfa_v2` |
 | v2k | v2'nin 100 APK'lık alt kümesi, B katmanları kapalı (kontrol) | `KAMPANYA=v2k`, `B_KATMANLAR=yok` |
 | v3 | Aynı 100 APK, gerçekçi ağ + tetikleme + her ortamda 3 tekrar | `. .\scripts\v3.ps1` |
+| v4 | 1200 tekil APK (600 + 600), güvenlik kilidi, 3 tur, anlamsal analiz | `. .\scripts\v4.ps1` |
+
+v4: `pozitif-kontrol` geçtikten sonra `calistir --tur 3`, ardından `ozellik-cikar` ve `anlamsal-analiz`.
 
 Bir kampanyayı baştan koşmak (örnek v2):
 
@@ -99,7 +120,8 @@ Bütün çıktılar `sonuclar\<kampanya>\` altına yazılır; depoda hepsinin bi
 - **Docker açılmıyor ("WSL is unresponsive"):** yönetici PowerShell'de
   `taskkill /f /im wslservice.exe; Restart-Service WslService -Force; wsl -l -v`, sonra Docker Desktop.
   **Reset / Clean data** düğmelerine basmayın: veritabanları oradadır.
-- **Windows Defender zararlı APK'ları siliyor:** `data\tmp` ve `data\raw` klasörlerini dışlama listesine ekleyin.
-  Zararlılar yalnızca analiz sırasında açılır ve emülatörün internete çıkışı yoktur (sahte ağ).
+- **Windows Defender zararlı APK'ları siliyor:** yalnızca `data\tmp` klasörünü dışlama listesine ekleyin.
+  Zararlılar diskte şifreli ZIP olarak durur; yalnızca analiz sırasında `data\tmp` içinde açılır ve sonra silinir.
+  Defender'ı kapatmayın.
 - **Durdurduktan sonra emülatör süreçleri kaldıysa:**
   `Get-Process qemu*,emulator*,adb -ErrorAction SilentlyContinue | Stop-Process -Force`

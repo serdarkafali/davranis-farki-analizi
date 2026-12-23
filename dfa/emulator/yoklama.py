@@ -20,6 +20,7 @@ import pandas as pd
 
 from ..config import ayarlar
 from .ag import ca_dosyasi, ca_kur, internet_dogrula
+from .guvenlik import kilitle
 from .kosucu import _frida_isit, _saati_esitle, ajan_kaynagi
 from .layers import AGENT_LAYERS, CPU, USER_DATA
 from .persona import apply_user_data
@@ -38,6 +39,7 @@ def ortami_yokla(emu: Emulator) -> tuple[list[dict], list[str]]:
     adb.snapshot_yukle(f"temiz_{emu.ortam}")
     adb.acilis_bekle(90)
     adb.root()
+    notlar.append(kilitle(adb))
     _saati_esitle(adb)
     frida_baslat(adb)
     if ay.ag_gercekci:

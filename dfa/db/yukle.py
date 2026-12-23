@@ -16,6 +16,10 @@ from ..dataset.manifest import Manifest
 from .modeller import Apk
 from .oturum import oturum, tablolari_olustur
 
+# Android'in herkese açık test anahtarı (AOSP "testkey"). İsteyen herkes bununla imzalar; ortak imza ortak geliştirici
+# demek değildir. Gruplamada kullanılırsa ilgisiz aileler tek dev gruba yığılır ve parçalar dengesizleşir.
+HERKESE_ACIK_SERTIFIKALAR = frozenset({"a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"})
+
 
 class _BirlesimBul:
     def __init__(self):
@@ -40,7 +44,7 @@ def manifesti_yukle() -> tuple[int, int]:
         bb.bul("sha:" + s.sha256)
         if s.paket:
             bb.birlestir("sha:" + s.sha256, "pkt:" + s.paket)
-        if s.sertifika_sha256:
+        if s.sertifika_sha256 and s.sertifika_sha256 not in HERKESE_ACIK_SERTIFIKALAR:
             bb.birlestir("sha:" + s.sha256, "crt:" + s.sertifika_sha256)
     yeni = 0
     with oturum() as ses:

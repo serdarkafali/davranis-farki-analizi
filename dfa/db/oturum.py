@@ -132,3 +132,28 @@ def biten_tekrarlar(sha256: str, sure: int) -> set[int]:
             {"s": sha256, "d": sure},
         ).all()
     return {int(r[0]) for r in satirlar}
+
+
+def eksik_turlari_kuyruga_al(tur: int, sure: int) -> int:
+    """`tur` sayıda tekrarı tamamlanmamış 'tamam' APK'ları kuyruğa geri koyar (tur tur koşma).
+
+    Tur 1 bütün APK'ları bir kez koşar; tur 2 hepsini ikinci kez... Koşu ne zaman durdurulursa durdurulsun
+    elde her APK için eşit sayıda tekrar bulunur. Kalıcı 'basarisiz' APK'lara dokunulmaz.
+    """
+    with oturum() as s:
+        return s.execute(
+            text(
+                "UPDATE apk SET durum='bekliyor', deneme=0 WHERE durum='tamam' AND ("
+                "SELECT count(*) FROM (SELECT k.tekrar FROM kosu k WHERE k.sha256=apk.sha256 AND k.sure_hedef=:d "
+                "AND k.tekrar < :n AND k.durum<>'basarisiz' GROUP BY k.tekrar "
+                "HAVING count(DISTINCT k.ortam)=2) t) < :n"
+            ),
+            {"n": tur, "d": sure},
+        ).rowcount  # type: ignore[attr-defined]
+
+
+def bekleyen_sayisi() -> int:
+    with oturum() as s:
+        return int(
+            s.execute(text("SELECT count(*) FROM apk WHERE durum IN ('bekliyor','isleniyor')")).scalar_one()
+        )

@@ -32,6 +32,7 @@ def _anahtar(satir: ManifestSatiri, tohum: int) -> str:
 class SecimOzeti:
     adaylar: int = 0
     paket_tekrari_elenen: int = 0
+    kod_kopyasi_elenen: int = 0
     vt_elenen: int = 0
     aile_tavani_elenen: int = 0
     dengeleme_elenen: int = 0
@@ -50,6 +51,18 @@ def paket_basina_bir(satirlar: list[ManifestSatiri], tohum: int) -> tuple[list[M
             en_iyi[k] = s
     secilen = list(en_iyi.values())
     return secilen, len(satirlar) - len(secilen)
+
+
+def kod_basina_bir(
+    satirlar: list[ManifestSatiri], ozetler: dict[str, str], tohum: int
+) -> tuple[list[ManifestSatiri], int]:
+    """Program kodu aynı olan APK'lardan (paket adı farklı olsa da) tekini bırakır. Özeti bilinmeyen tekrar sayılmaz."""
+    en_iyi: dict[str, ManifestSatiri] = {}
+    for s in satirlar:
+        k = ozetler.get(s.sha256) or f"sha:{s.sha256}"
+        if k not in en_iyi or _anahtar(s, tohum) < _anahtar(en_iyi[k], tohum):
+            en_iyi[k] = s
+    return list(en_iyi.values()), len(satirlar) - len(en_iyi)
 
 
 def vt_suz(
@@ -118,6 +131,7 @@ def sec(
     vt_bilinmiyor_kabul: bool = False,
     vt_zorunlu_kaynaklar: frozenset[str] = frozenset({"apkpure"}),
     en_fazla_her_sinif: int = 0,
+    kod_ozetleri: dict[str, str] | None = None,
 ) -> tuple[list[ManifestSatiri], SecimOzeti]:
     """Ham satırlardan v2 analiz kümesini seçer. Sıra: uyumluluk -> paket tekilliği -> VT -> aile tavanı -> denge."""
     oz = SecimOzeti()
@@ -125,6 +139,7 @@ def sec(
     oz.adaylar = len(uyumlu)
 
     bir, oz.paket_tekrari_elenen = paket_basina_bir(uyumlu, tohum)
+    bir, oz.kod_kopyasi_elenen = kod_basina_bir(bir, kod_ozetleri or {}, tohum)
     temiz = vt_suz(bir, vt_bilinmiyor_kabul, vt_zorunlu_kaynaklar)
     oz.vt_elenen = len(bir) - len(temiz)
     tavanli, oz.aile_tavani_elenen = aile_tavani_uygula(temiz, aile_tavani, tohum)

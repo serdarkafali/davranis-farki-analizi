@@ -137,6 +137,10 @@ def v2_sec(
     if kaynak_yol.resolve() == ay.manifest_yolu.resolve():
         raise typer.BadParameter("kaynak ile hedef manifest ayni olamaz; KAMPANYA'yi degistirin")
     ham = Manifest(kaynak_yol).satirlar()
+    from .dataset.kod import kod_ozetleri
+
+    typer.echo("Kod kopyalari araniyor (ilk seferde birkac dakika surer)...")
+    ozetler = kod_ozetleri([s for s in ham if s.uyumlu], ay.data_dir, ay.onbellek_dir / "kod_ozeti.json")
     secilen, oz = sec(
         ham,
         tohum=tohum,
@@ -144,6 +148,7 @@ def v2_sec(
         aile_tavani=aile_tavani,
         vt_bilinmiyor_kabul=vt_bilinmiyor_kabul,
         en_fazla_her_sinif=en_fazla,
+        kod_ozetleri=ozetler,
     )
     hedef_yol = ay.manifest_yolu
     if hedef_yol.exists():
@@ -151,6 +156,7 @@ def v2_sec(
     manifeste_yaz(secilen, Manifest(hedef_yol))
     typer.echo(
         f"Aday (uyumlu): {oz.adaylar} | paket tekrari elenen: {oz.paket_tekrari_elenen} | "
+        f"kod kopyasi elenen: {oz.kod_kopyasi_elenen} | "
         f"VT elenen: {oz.vt_elenen} | aile tavani elenen: {oz.aile_tavani_elenen} | denge elenen: {oz.dengeleme_elenen}"
     )
     typer.echo(f"SECILEN: {oz.secilen}  | iyi kaynaklari: {oz.iyi_kaynaklar}")
@@ -211,7 +217,9 @@ def durum():
     with motor().connect() as c:
         apk = c.execute(text("SELECT durum, count(*) FROM apk GROUP BY durum ORDER BY 1")).all()
         kosu = c.execute(
-            text("SELECT ortam, durum, count(*) FROM kosu WHERE tekrar=0 GROUP BY 1,2 ORDER BY 1,2")
+            text(
+                "SELECT tekrar, ortam, durum, count(*) FROM kosu WHERE tekrar<90 GROUP BY 1,2,3 ORDER BY 1,2,3"
+            )
         ).all()
     t = Table(title="APK kuyruğu")
     t.add_column("Durum")
@@ -220,10 +228,10 @@ def durum():
         t.add_row(d, str(n))
     konsol.print(t)
     t2 = Table(title="Koşular")
-    for k in ("Ortam", "Durum", "Sayı"):
+    for k in ("Tur", "Ortam", "Durum", "Sayı"):
         t2.add_column(k)
-    for o, d, n in kosu:
-        t2.add_row(o, d, str(n))
+    for r, o, d, n in kosu:
+        t2.add_row(str(r + 1), o, d, str(n))
     konsol.print(t2)
 
 
@@ -424,26 +432,93 @@ def karsilastir(
 @app.command("calistir")
 def calistir(
     cift: int = typer.Option(None, help="Paralel emülatör çifti sayısı (varsayılan: .env CIFT_SAYISI)"),
+    tur: int = typer.Option(
+        0, help="Bütün APK'ları sırayla kaç tur koş (ör. 3: önce hepsi 1 kez, sonra 2., sonra 3. kez)"
+    ),
 ):
     """Toplu analiz: her çift için ayrı bir worker süreci açar. Ctrl+C ile güvenle durur, kaldığı yerden devam eder."""
-    import multiprocessing as mp
+    from .db.oturum import bekleyen_sayisi, eksik_turlari_kuyruga_al, yarim_kalanlari_geri_sar
+    from .emulator.guvenlik import on_kontrol
 
-    from .db.oturum import yarim_kalanlari_geri_sar
-    from .emulator.worker import worker_dongusu
-
-    n = cift or ayarlar().cift_sayisi
-    geri = yarim_kalanlari_geri_sar(ayarlar().worker_adi)
+    on_kontrol()  # yalıtım doğrulanmadan hiçbir zararlı çalıştırılmaz
+    ay = ayarlar()
+    n = cift or ay.cift_sayisi
+    geri = yarim_kalanlari_geri_sar(ay.worker_adi)
     if geri:
         konsol.print(f"[yellow]Önceki durdurmadan yarım kalan {geri} APK kuyruğa geri sarıldı.[/yellow]")
+    if not tur:
+        _workerlari_calistir(n)
+        return
+    import os
+
+    for t in range(1, tur + 1):
+        eksik_turlari_kuyruga_al(t, ay.analiz_suresi)
+        kalan = bekleyen_sayisi()
+        if not kalan:
+            konsol.print(f"[green]Tur {t}/{tur} zaten tamam.[/green]")
+            continue
+        konsol.print(f"[bold]Tur {t}/{tur}: {kalan} APK koşulacak.[/bold]")
+        os.environ["TEKRAR_SAYISI"] = str(t)  # worker süreçleri bu değeri okur; biten tekrarlar atlanır
+        _workerlari_calistir(n)
+        if bekleyen_sayisi():
+            konsol.print("Durduruldu. Aynı komut kaldığı yerden devam eder.")
+            return
+
+
+def _workerlari_calistir(n: int) -> None:
+    import multiprocessing as mp
+    import time
+
+    from .emulator.worker import worker_dongusu
+
     konsol.print(f"{n} emülatör çifti başlatılıyor ({2 * n} emülatör). Panel: http://localhost:8000")
     surecler = [mp.Process(target=worker_dongusu, args=(i,), name=f"cift{i}") for i in range(n)]
     for p in surecler:
         p.start()
-        import time
-
         time.sleep(20)  # emülatörler aynı anda açılıp diski boğmasın
     for p in surecler:
         p.join()
+
+
+@app.command("guvenlik-kontrol")
+def guvenlik_kontrol():
+    """Zararlının emülatörden çıkamadığını SINAR: bilgisayar ayarları + emülatörün içinden sızma denemeleri.
+    Zararlı çalıştırmaz. Bir emülatör açar (analiz çalışmıyorken kullanın)."""
+    _log_ayarla(False)
+    from .emulator.guvenlik import bilgisayari_denetle, cikis_engelini_dene, emulatoru_denetle
+    from .emulator.worker import _kapat
+    from .emulator.yonetici import baslat, cift_portlari
+
+    sonuc = bilgisayari_denetle()
+    emu = baslat(cift_portlari(0)[0], "A")
+    try:
+        sonuc += emulatoru_denetle(emu.adb)
+        if all(d.gecti for d in sonuc):  # ikinci katman ancak ilk katmanlar tamamken sınanır
+            sonuc.append(cikis_engelini_dene(emu.adb))
+    finally:
+        _kapat(emu)
+    t = Table(title="Güvenlik denetimi")
+    for k in ("Sonuç", "Denetim", "Ayrıntı"):
+        t.add_column(k)
+    for d in sonuc:
+        t.add_row("[green]GEÇTİ[/green]" if d.gecti else "[red]KALDI[/red]", d.ad, d.aciklama)
+    konsol.print(t)
+    if any(d.zorunlu and not d.gecti for d in sonuc):
+        konsol.print("[red]Zararlı ÇALIŞTIRMAYIN: yukarıdaki KALDI satırlarını düzeltin.[/red]")
+        raise typer.Exit(1)
+    konsol.print("[green]Hepsi geçti. Analiz güvenle başlatılabilir.[/green]")
+
+
+@app.command("pozitif-kontrol")
+def pozitif_kontrol(tekrar: int = typer.Option(3, help="Her APK her ortamda kaç kez koşulsun")):
+    """Boru hattı bilinen bir kaçınmayı yakalıyor mu? Kendi zararsız test APK'larımızı A ve B'de koşar.
+    Çıktı: sonuclar/<kampanya>/pozitif_kontrol/"""
+    _log_ayarla(False)
+    from .emulator.guvenlik import on_kontrol
+    from .emulator.pozitif import run
+
+    on_kontrol()
+    konsol.print(f"Yazıldı: {run(ayarlar().sonuc_dir / 'pozitif_kontrol', tekrar)}")
 
 
 @app.command("tekrar-kosusu")
@@ -599,6 +674,16 @@ def kacinma_analizi():
     from .model.evasion import run
 
     konsol.print(f"Yazıldı: {run(ayarlar().sonuc_dir / 'kacinma')}")
+
+
+@app.command("anlamsal-analiz")
+def anlamsal_analiz():
+    """v4 ana analizi: anlamlı eylemlerle örnek başına kaçınma skoru ve gürültü kontrollü D (tekrarlı koşu gerekir).
+    Çıktı: sonuclar/<kampanya>/anlamsal/anlamsal_rapor.md"""
+    _log_ayarla(False)
+    from .model.semantic import run
+
+    konsol.print(f"Yazıldı: {run(ayarlar().sonuc_dir / 'anlamsal')}")
 
 
 @app.command("veri-hunisi")

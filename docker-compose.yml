@@ -2,6 +2,8 @@
 # Profil "ag"    : kontrollü sahte ağ (emülatör çalıştıran HER bilgisayarda)
 #   Ana bilgisayar : docker compose --profile merkez --profile ag up -d --build
 #   Diğerleri      : docker compose --profile ag up -d --build
+# Portlar yalnızca 127.0.0.1'de dinler (ADR-0013). Birden çok bilgisayarla çalışırken DFA_DINLE'ye yalnızca
+# güvenilen özel ağın (ör. Tailscale) IP'sini yazın; 0.0.0.0 yazmayın.
 services:
   postgres:
     image: postgres:16-alpine
@@ -10,7 +12,7 @@ services:
       POSTGRES_USER: dfa
       POSTGRES_PASSWORD: dfa
       POSTGRES_DB: dfa
-    ports: ["5432:5432"]
+    ports: ["${DFA_DINLE:-127.0.0.1}:5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U dfa"]
@@ -23,7 +25,7 @@ services:
     profiles: ["merkez"]
     environment:
       DATABASE_URL: postgresql+psycopg://dfa:dfa@postgres:5432/${DB_ADI:-dfa}
-    ports: ["8000:8000"]
+    ports: ["${DFA_DINLE:-127.0.0.1}:8000:8000"]
     volumes: ["./data:/veri:ro"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -32,7 +34,9 @@ services:
   sahte_ag:
     build: ./docker/sahte_ag
     profiles: ["ag"]
-    ports: ["53:53/udp", "80:80", "443:443"]
+    ports: ["127.0.0.1:53:53/udp", "127.0.0.1:80:80", "127.0.0.1:443:443"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
     volumes: ["./data/sahte_ag:/kayit"]
     restart: unless-stopped
 
