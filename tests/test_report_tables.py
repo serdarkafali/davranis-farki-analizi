@@ -63,3 +63,50 @@ def test_egitim_egrileri(tmp_path):
 def test_sensor_grafigi(tmp_path):
     tables.sensor_grafigi(tmp_path)
     assert (tmp_path / "sensor_senaryosu.png").stat().st_size > 10_000
+
+
+def _veri(n=120, seed=0):
+    rng = np.random.default_rng(seed)
+    y = np.array([i % 2 for i in range(n)])
+    X = pd.DataFrame(rng.normal(size=(n, 6)) + y[:, None] * 0.8, columns=[f"f{i}" for i in range(6)])
+    return X, y, np.arange(n)
+
+
+def test_oof_ve_ogrenme_egrisi(tmp_path):
+    from sklearn.linear_model import LogisticRegression
+
+    X, y, g = _veri()
+    m = LogisticRegression(max_iter=500)
+    oof = tables.oof_grafikleri({"A": X, "A+D": X * 1.0}, y, g, m, tmp_path)
+    assert set(oof.kume) == {"A", "A+D"} and (oof.roc_auc > 0.7).all()
+    for ad in ("roc_pr.png", "karisiklik.png", "kalibrasyon.png"):
+        assert (tmp_path / ad).exists()
+    oe = tables.ogrenme_egrisi(X, y, g, m, tmp_path)
+    assert oe.egitim_apk.is_monotonic_increasing and (tmp_path / "ogrenme_egrisi.png").exists()
+
+
+def test_erken_durdurma(tmp_path):
+    X, y, g = _veri()
+    m = tables.ErkenDurduranLGBM().fit(X, y)
+    assert 1 <= m.best_iteration_ <= 1000 and m.predict_proba(X).shape == (len(y), 2)
+    testler, secim = tables.erken_durdurma(X, y, g, seeds=(1, 2))
+    assert set(testler.metrik) == {"f1", "mcc", "pr_auc", "roc_auc"} and secim.parca.iloc[0] == 10
+
+
+def test_apk_basina_sure():
+    t0 = pd.Timestamp("2026-12-22 10:00", tz="UTC")
+    k = pd.DataFrame(
+        {
+            "ortam": ["A"] * 4,
+            "worker": ["PC#0"] * 4,
+            "emulator": ["emulator-5554"] * 4,
+            "olusturma": [
+                t0,
+                t0 + pd.Timedelta(seconds=240),
+                t0 + pd.Timedelta(seconds=480),
+                t0 + pd.Timedelta(hours=5),
+            ],
+        }
+    )
+    s = tables.apk_basina_sure(k)
+    assert s.olcum.iloc[0] == 2 and s.medyan_sn.iloc[0] == 240

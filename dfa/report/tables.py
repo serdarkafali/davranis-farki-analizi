@@ -8,7 +8,10 @@
      GPU modu, RAM, çekirdek, eş zamanlı emülatör sayısı), koşu süresi, CPU ve bellek kullanımı
   4) Eğitim eğrileri: LightGBM iterasyon başına eğitim/test kaybı (logloss) ve F1, en düşük test kaybının
      görüldüğü iterasyon; RandomForest ağaç sayısına göre F1; eğitim ve tahmin süreleri
-  5) SHAP özeti (A+D) ve grafiğin nasıl okunacağı
+  5) Standart grafikler (sızıntısız tahminlerle): ROC, PR, karışıklık matrisi, kalibrasyon; öğrenme eğrisi
+  6) Erken durdurma ile sabit 400 iterasyonun karşılaştırılması
+  7) B'deki sensör/GPS senaryosundan örnek
+  8) SHAP özeti (A+D) ve grafiğin nasıl okunacağı
 """
 
 from __future__ import annotations
@@ -323,8 +326,9 @@ def run() -> Path:
         apk = pd.read_sql(text("SELECT sha256, etiket, aile, durum FROM apk"), c)
         kosular = pd.read_sql(
             text(
-                "SELECT k.sha256, k.ortam, k.tekrar, k.durum, k.cpu_ort, k.ram_maks_mb, "
-                "k.bitis - k.baslangic AS sure_sn FROM kosu k WHERE k.sure_hedef = :s"
+                "SELECT k.sha256, k.ortam, k.tekrar, k.durum, k.cpu_ort, k.ram_maks_mb, k.worker, k.emulator, "
+                "k.olusturma, k.bitis - k.baslangic AS sure_sn FROM kosu k "
+                "WHERE k.sure_hedef = :s AND k.tekrar < 90"  # 90 ve üstü: emu-test deneme koşuları
             ),
             c,
             params={"s": ay.analiz_suresi},
@@ -346,6 +350,19 @@ def run() -> Path:
     from ..model.egitim import modeller
 
     shap_metin = shap_analizi(v.kume("A+D"), y, clone(modeller()["LightGBM"]), cikti, "A+D")
+    shap_metin = [
+        m.replace("## 9) SHAP (en etkili 20 özellik)", "### SHAP önem tablosu (en etkili 20 özellik)")
+        for m in shap_metin
+    ]
+    lgbm = clone(modeller()["LightGBM"])
+    oof = oof_grafikleri({k: v.kume(k) for k in ("A", "B", "A+D")}, y, g, lgbm, cikti)
+    oof.to_csv(cikti / "5_oof.csv", index=False)
+    oe = ogrenme_egrisi(v.kume("A+D"), y, g, lgbm, cikti)
+    oe.to_csv(cikti / "6_ogrenme_egrisi.csv", index=False)
+    ed_test, ed_secim = erken_durdurma(v.kume("A+D"), y, g)
+    ed_test.to_csv(cikti / "7_erken_durdurma.csv", index=False)
+    ed_secim.to_csv(cikti / "7_erken_durdurma_iterasyon.csv", index=False)
+    apk_sure = apk_basina_sure(kosular)
 
     sensor_grafigi(cikti)
     aile_yolu = ay.sonuc_dir / "veri" / "funnel_by_family.csv"
@@ -378,19 +395,54 @@ def run() -> Path:
         "\n### Emülatör yapılandırması\n",
         pd.Series(emulator_yapilandirmasi(ay)).to_frame("deger").to_markdown(),
         "\n### Koşu başına kaynak kullanımı (başarısızlar hariç)\n",
+        "`sure`: bir ortamın izleme süresi (hedef 180 sn). `cpu_ort_yuzde`: emülatör sürecinin ortalama CPU "
+        "kullanımı, bir çekirdeğin yüzdesi olarak (200 ≈ 2 çekirdek tam dolu; emülatöre 2 çekirdek verildi). "
+        "`ram_tepe`: emülatör sürecinin en yüksek belleği (misafir Android'e ayrılan 3 GB dahil).\n",
         kaynak_kullanim.to_markdown(),
+        "\n### APK başına toplam süre (kurulum + A ve B eş zamanlı + kayıt, bir çiftte)\n",
+        apk_sure.to_markdown(index=False),
         "\n## 4) Eğitim eğrileri ve süreler (A+D, tek gruplu bölme)\n",
         "![](egitim_egrileri.png)\n",
         "Ağaç modellerinde epoch yoktur; LightGBM'de her iterasyon bir ağaç ekler. Sabit bir sayı yerine test "
         "kaybının en düşük olduğu iterasyon raporlanmıştır.\n",
         egri.to_markdown(index=False),
-        "\n## 5) Sensör ve konum gerçekçiliği (B)\n",
+        "\nSoldaki grafikte test kaybı bir noktadan sonra yükselir: model eğitim verisini ezberlemeye başlar "
+        "(aşırı öğrenme). Bu yüzden sabit 400 iterasyon ile erken durdurma ayrıca karşılaştırıldı (bölüm 6). "
+        "Tek bölmedeki test F1'i, 71 APK'lık tek bir test parçasına dayandığı için 5×5 çapraz doğrulama "
+        "ortalamasından (bölüm 5) sapabilir. RandomForest'ta eğitim F1'inin 1'e yakın olması bu yöntemde "
+        "beklenen bir durumdur (her ağaç eğitim verisini tam öğrenir); genelleme test eğrisiyle okunur.\n",
+        "\n## 5) Standart model grafikleri (sızıntısız tahminler, gruplu 5 parça)\n",
+        "Her APK yalnızca test parçasındayken aldığı tahminle çizilir.\n",
+        oof.to_markdown(index=False),
+        "\n![](roc_pr.png)\n",
+        "- **ROC eğrisi:** eşik değiştikçe yakalama oranı (zararlıların ne kadarı bulundu) ve yanlış alarm "
+        "oranı. Sol üst köşeye ne kadar yakınsa o kadar iyi; köşegen şans düzeyidir.\n"
+        "- **PR eğrisi:** bulunan zararlıların ne kadarının gerçekten zararlı olduğu (kesinlik) ve ne kadarının "
+        "bulunduğu (duyarlılık). Yatay noktalı çizgi şans düzeyidir.\n",
+        "![](karisiklik.png)\n",
+        "- **Karışıklık matrisi:** sol üst doğru iyi huylu, sağ alt doğru zararlı; sağ üst yanlış alarm, sol alt "
+        "kaçırılan zararlı.\n",
+        "![](kalibrasyon.png)\n",
+        '- **Kalibrasyon:** model "%80 zararlı" dediğinde gerçekten yaklaşık %80\'i zararlı mı? Noktalı köşegene '
+        "yakınlık iyi kalibrasyon demektir.\n",
+        "\n### Öğrenme eğrisi (eğitim verisi büyüdükçe)\n",
+        "![](ogrenme_egrisi.png)\n",
+        oe.to_markdown(index=False),
+        "\nTest eğrisi hâlâ yükseliyorsa daha fazla veri modeli iyileştirir; eğitim ile test arasındaki boşluk "
+        "aşırı öğrenmenin büyüklüğünü gösterir.\n",
+        "\n## 6) Erken durdurma (A+D, 5 tohum × 5 parça, aynı bölmeler)\n",
+        "Erken durdurma: her eğitim parçasının %15'i iç doğrulama olarak ayrılır; doğrulama kaybı 30 iterasyon "
+        "iyileşmezse eğitim durur. Test verisi iterasyon seçimine karışmaz.\n",
+        ed_test.to_markdown(index=False),
+        "\nSeçilen iterasyon sayısı (25 parça):\n",
+        ed_secim.to_markdown(index=False),
+        "\n## 7) Sensör ve konum gerçekçiliği (B)\n",
         "Literatürde emülatörün en bilinen izi sabit konum ve hareketsiz sensörlerdir. B ortamında her APK için "
         'SHA-256\'dan türetilen tohumla tekrarlanabilir bir "cepte yürüyen kullanıcı" senaryosu üretilir ve '
         "emülatör konsoluna gerçek zamanlı gönderilir (GPS saniyede bir, sensörler saniyede 5 kez). "
         "Sensör adları gerçek yonga adlarıdır (ör. LSM6DSO). A ortamında konum ve sensörler sabittir.\n",
         "![](sensor_senaryosu.png)\n",
-        "\n## 6) SHAP\n",
+        "\n## 8) SHAP\n",
         "![](shap_ozet.png)\n",
         SHAP_OKUMA,
         *shap_metin,
@@ -398,3 +450,263 @@ def run() -> Path:
     yol = cikti / "rapor_tablolari.md"
     yol.write_text("\n".join(metin), encoding="utf-8")
     return yol
+
+
+# ---------------------------------------------------------------- 7) standart model grafikleri
+def oof_grafikleri(
+    kumeler: dict[str, pd.DataFrame], y: np.ndarray, g: np.ndarray, model, cikti: Path
+) -> pd.DataFrame:
+    """Her örneğin yalnızca test parçasındayken aldığı tahminlerle (sızıntısız) ROC, PR, karışıklık matrisi
+    ve kalibrasyon grafikleri. Tek bölme (tohum 1, 5 parça, gruplu)."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.calibration import calibration_curve
+    from sklearn.metrics import (
+        ConfusionMatrixDisplay,
+        average_precision_score,
+        confusion_matrix,
+        precision_recall_curve,
+        roc_auc_score,
+        roc_curve,
+    )
+
+    from ..model.evaluation import out_of_fold
+
+    sonuc, oof = [], {}
+    for ad, X in kumeler.items():
+        pred, proba = out_of_fold(X, y, g, model)
+        oof[ad] = (pred, proba)
+        sonuc.append(
+            {
+                "kume": ad,
+                "roc_auc": roc_auc_score(y, proba),
+                "pr_auc": average_precision_score(y, proba),
+                "f1": f1_score(y, pred),
+            }
+        )
+
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12, 4.5))
+    for ad, (_, p) in oof.items():
+        fpr, tpr, _ = roc_curve(y, p)
+        a1.plot(fpr, tpr, label=f"{ad} (AUC {roc_auc_score(y, p):.3f})")
+        pr, rc, _ = precision_recall_curve(y, p)
+        a2.plot(rc, pr, label=f"{ad} (AP {average_precision_score(y, p):.3f})")
+    a1.plot([0, 1], [0, 1], "k:", lw=0.8)
+    a1.set(title="ROC eğrisi", xlabel="Yanlış alarm oranı (FPR)", ylabel="Yakalama oranı (TPR)")
+    a2.axhline(y.mean(), color="k", ls=":", lw=0.8)
+    a2.set(
+        title="Kesinlik–duyarlılık (PR) eğrisi", xlabel="Duyarlılık (recall)", ylabel="Kesinlik (precision)"
+    )
+    a1.legend(fontsize=8)
+    a2.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(cikti / "roc_pr.png", dpi=150)
+    plt.close(fig)
+
+    son = list(oof)[-1]
+    fig, axes = plt.subplots(1, len(oof), figsize=(4.2 * len(oof), 3.8))
+    for ax, (ad, (pred, _)) in zip(np.atleast_1d(axes), oof.items(), strict=True):
+        ConfusionMatrixDisplay(confusion_matrix(y, pred), display_labels=["iyi", "zararlı"]).plot(
+            ax=ax, colorbar=False, cmap="Blues"
+        )
+        ax.set_title(f"Karışıklık matrisi: {ad}")
+    fig.tight_layout()
+    fig.savefig(cikti / "karisiklik.png", dpi=150)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(5.5, 4.5))
+    for ad, (_, p) in oof.items():
+        dogru, tahmin = calibration_curve(y, p, n_bins=10, strategy="quantile")
+        ax.plot(tahmin, dogru, "o-", label=ad)
+    ax.plot([0, 1], [0, 1], "k:", lw=0.8, label="Mükemmel kalibrasyon")
+    ax.set(
+        title="Kalibrasyon: tahmin edilen olasılık vs gerçek oran",
+        xlabel="Ortalama tahmin olasılığı",
+        ylabel="Gerçekte zararlı oranı",
+    )
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(cikti / "kalibrasyon.png", dpi=150)
+    plt.close(fig)
+    log.info("OOF grafikleri: son küme %s", son)
+    return pd.DataFrame(sonuc).round(4)
+
+
+def ogrenme_egrisi(
+    X: pd.DataFrame, y: np.ndarray, g: np.ndarray, model, cikti: Path, seed: int = 1
+) -> pd.DataFrame:
+    """Eğitim kümesi büyüdükçe eğitim ve test F1 (gruplu 5 parça; eğitim gruplarının bir kısmı kullanılır).
+
+    Eğitim ve test eğrisi birbirine yaklaşıyorsa daha fazla veri az kazandırır; aralarında büyük boşluk ve
+    yükselen test eğrisi varsa daha fazla veri işe yarar.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    rng = np.random.default_rng(seed)
+    oranlar = [0.1, 0.2, 0.4, 0.6, 0.8, 1.0]
+    satirlar = []
+    for tr, te in StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed).split(X, y, g):
+        gruplar = np.unique(g[tr])
+        rng.shuffle(gruplar)
+        for oran in oranlar:
+            secili = set(gruplar[: max(2, int(len(gruplar) * oran))])
+            alt = tr[np.isin(g[tr], list(secili))]
+            if len(np.unique(y[alt])) < 2:
+                continue
+            m = clone(model).fit(X.iloc[alt], y[alt])
+            satirlar.append(
+                {
+                    "oran": oran,
+                    "egitim_apk": len(alt),
+                    "egitim_f1": f1_score(y[alt], m.predict(X.iloc[alt])),
+                    "test_f1": f1_score(y[te], m.predict(X.iloc[te])),
+                }
+            )
+    df = (
+        pd.DataFrame(satirlar)
+        .groupby("oran")
+        .agg(
+            egitim_apk=("egitim_apk", "mean"),
+            egitim_f1=("egitim_f1", "mean"),
+            egitim_std=("egitim_f1", "std"),
+            test_f1=("test_f1", "mean"),
+            test_std=("test_f1", "std"),
+        )
+        .reset_index()
+    )
+    fig, ax = plt.subplots(figsize=(6, 4.2))
+    ax.errorbar(df.egitim_apk, df.egitim_f1, yerr=df.egitim_std, fmt="s--", label="Eğitim F1", capsize=3)
+    ax.errorbar(df.egitim_apk, df.test_f1, yerr=df.test_std, fmt="o-", label="Test F1", capsize=3)
+    ax.set(title="Öğrenme eğrisi: eğitim verisi büyüdükçe F1", xlabel="Eğitimdeki APK sayısı", ylabel="F1")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(cikti / "ogrenme_egrisi.png", dpi=150)
+    plt.close(fig)
+    return df.round(4)
+
+
+class ErkenDurduranLGBM:
+    """LightGBM + erken durdurma: eğitim verisinin %15'i iç doğrulama ayrılır, doğrulama kaybı 30 iterasyon
+    iyileşmezse durulur. Test verisi bu seçime hiç karışmaz (sızıntı yok). sklearn `clone` ile uyumludur."""
+
+    def __init__(self, en_fazla: int = 1000, sabir: int = 30, ic_oran: float = 0.15, random_state: int = 1):
+        self.en_fazla = en_fazla
+        self.sabir = sabir
+        self.ic_oran = ic_oran
+        self.random_state = random_state
+
+    def get_params(self, deep: bool = True) -> dict:
+        return {
+            "en_fazla": self.en_fazla,
+            "sabir": self.sabir,
+            "ic_oran": self.ic_oran,
+            "random_state": self.random_state,
+        }
+
+    def set_params(self, **p):
+        for k, v in p.items():
+            setattr(self, k, v)
+        return self
+
+    def fit(self, X, y):
+        import lightgbm as lgbm
+        from sklearn.model_selection import StratifiedShuffleSplit
+
+        tr, va = next(
+            StratifiedShuffleSplit(1, test_size=self.ic_oran, random_state=self.random_state).split(X, y)
+        )
+        self.model_ = lgbm.LGBMClassifier(
+            n_estimators=self.en_fazla,
+            learning_rate=0.05,
+            num_leaves=31,
+            subsample=0.9,
+            colsample_bytree=0.7,
+            class_weight="balanced",
+            verbose=-1,
+            random_state=self.random_state,
+        )
+        self.model_.fit(
+            X.iloc[tr],
+            y[tr],
+            eval_set=[(X.iloc[va], y[va])],
+            eval_metric="binary_logloss",
+            callbacks=[lgbm.early_stopping(self.sabir, verbose=False)],
+        )
+        self.best_iteration_ = int(self.model_.best_iteration_ or self.en_fazla)
+        self.classes_ = self.model_.classes_
+        return self
+
+    def predict_proba(self, X):
+        return self.model_.predict_proba(X, num_iteration=self.best_iteration_)
+
+    def predict(self, X):
+        return self.model_.predict(X, num_iteration=self.best_iteration_)
+
+
+def erken_durdurma(
+    X: pd.DataFrame, y: np.ndarray, g: np.ndarray, seeds=(1, 2, 3, 4, 5)
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Sabit 400 iterasyon ile erken durdurmalı LightGBM aynı bölmelerde; seçilen iterasyon sayıları."""
+    from ..model.egitim import modeller
+    from ..model.evaluation import corrected_resampled_ttest, repeated_group_cv
+
+    sabit = repeated_group_cv(X, y, g, clone(modeller()["LightGBM"]), seeds=seeds)
+    erken = repeated_group_cv(X, y, g, ErkenDurduranLGBM(), seeds=seeds)
+    iterasyon = []
+    for seed in seeds:
+        for tr, _ in StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed).split(X, y, g):
+            iterasyon.append(ErkenDurduranLGBM().fit(X.iloc[tr], y[tr]).best_iteration_)
+    testler = []
+    for m in ("f1", "mcc", "pr_auc", "roc_auc"):
+        t = corrected_resampled_ttest(sabit, erken, m)
+        testler.append(
+            {
+                "metrik": m,
+                "sabit_400": t.mean_a,
+                "erken_durdurma": t.mean_b,
+                "fark": t.mean_diff,
+                "ci95_alt": t.ci_low,
+                "ci95_ust": t.ci_high,
+                "p": t.p_value,
+            }
+        )
+    it = pd.Series(iterasyon)
+    secim = pd.DataFrame(
+        [
+            {
+                "parca": len(it),
+                "min": int(it.min()),
+                "medyan": float(it.median()),
+                "maks": int(it.max()),
+                "ort_egitim_sn_sabit": sabit.table.fit_seconds.mean(),
+                "ort_egitim_sn_erken": erken.table.fit_seconds.mean(),
+            }
+        ]
+    )
+    return pd.DataFrame(testler).round(4), secim.round(3)
+
+
+def apk_basina_sure(kosular: pd.DataFrame) -> pd.DataFrame:
+    """Bir APK'nın bir çiftte toplam süresi (kurulum + iki ortam + kayıt): aynı çiftin art arda iki kaydı
+    arasındaki süre. 30 dakikadan uzun boşluklar (durdurma, gece) hariç."""
+    k = kosular.dropna(subset=["olusturma"]).copy()
+    k["cift"] = [f"{str(w).split('#')[0]}#{e}" for w, e in zip(k["worker"], k["emulator"], strict=True)]
+    sureler = []
+    for _, gk in k[k.ortam == "A"].groupby("cift"):
+        t = pd.to_datetime(gk["olusturma"]).sort_values().diff().dt.total_seconds().dropna()
+        sureler.extend(t[(t > 60) & (t < 1800)].tolist())
+    s = pd.Series(sureler)
+    return pd.DataFrame(
+        [
+            {
+                "olcum": len(s),
+                "ortalama_sn": round(s.mean(), 1) if len(s) else None,
+                "medyan_sn": round(s.median(), 1) if len(s) else None,
+            }
+        ]
+    )
