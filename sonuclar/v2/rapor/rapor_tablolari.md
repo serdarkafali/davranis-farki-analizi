@@ -78,12 +78,10 @@
 
 `basarili`: iki ortamda da tam süre izlendi · `eksik`: uygulama çöktü/yeniden başladı (modele girmez) · `basarisiz`: kurulamadı ya da ortam hatası.
 
-|           |   basarili |   basarisiz |   eksik |
-|:----------|-----------:|------------:|--------:|
-| ('A', 0)  |        581 |          34 |      58 |
-| ('A', 98) |          1 |           0 |       0 |
-| ('B', 0)  |        578 |          32 |      63 |
-| ('B', 98) |          1 |           0 |       0 |
+|          |   basarili |   basarisiz |   eksik |
+|:---------|-----------:|------------:|--------:|
+| ('A', 0) |        581 |          34 |      58 |
+| ('B', 0) |        578 |          32 |      63 |
 
 ## 3) Ortam ve kaynak kullanımı
 
@@ -115,10 +113,18 @@
 
 ### Koşu başına kaynak kullanımı (başarısızlar hariç)
 
+`sure`: bir ortamın izleme süresi (hedef 180 sn). `cpu_ort_yuzde`: emülatör sürecinin ortalama CPU kullanımı, bir çekirdeğin yüzdesi olarak (200 ≈ 2 çekirdek tam dolu; emülatöre 2 çekirdek verildi). `ram_tepe`: emülatör sürecinin en yüksek belleği (misafir Android'e ayrılan 3 GB dahil).
+
 | ortam   |   kosu |   sure_ort_sn |   sure_medyan_sn |   cpu_ort_yuzde |   ram_tepe_ort_mb |   ram_tepe_maks_mb |
 |:--------|-------:|--------------:|-----------------:|----------------:|------------------:|-------------------:|
-| A       |    640 |         180.1 |              180 |           202.3 |            4920.2 |             5968.1 |
-| B       |    642 |         180.1 |              180 |           205.4 |            4666.5 |             6311.5 |
+| A       |    639 |         180.1 |              180 |           201.9 |            4918.9 |             5968.1 |
+| B       |    641 |         180.1 |              180 |           204.9 |            4663.9 |             5791.2 |
+
+### APK başına toplam süre (kurulum + A ve B eş zamanlı + kayıt, bir çiftte)
+
+|   olcum |   ortalama_sn |   medyan_sn |
+|--------:|--------------:|------------:|
+|     654 |         299.2 |       266.2 |
 
 ## 4) Eğitim eğrileri ve süreler (A+D, tek gruplu bölme)
 
@@ -128,17 +134,77 @@ Ağaç modellerinde epoch yoktur; LightGBM'de her iterasyon bir ağaç ekler. Sa
 
 | model        |   egitim_apk |   test_apk |   agac_iterasyon |   en_dusuk_test_kaybi_iterasyonu |   en_dusuk_test_kaybi |   test_f1_400 |   egitim_sn |   test_tahmin_ms |   apk_basina_ms |
 |:-------------|-------------:|-----------:|-----------------:|---------------------------------:|----------------------:|--------------:|------------:|-----------------:|----------------:|
-| LightGBM     |          496 |         71 |              400 |                              119 |                0.2858 |        0.7179 |        0.72 |              4.3 |            0.06 |
-| RandomForest |          496 |         71 |              400 |                               10 |              nan      |        0.7273 |        0.49 |             27.9 |            0.39 |
+| LightGBM     |          496 |         71 |              400 |                              119 |                0.2858 |        0.7179 |        0.75 |              4.2 |            0.06 |
+| RandomForest |          496 |         71 |              400 |                               10 |              nan      |        0.7273 |        0.49 |             29.7 |            0.42 |
 
-## 5) Sensör ve konum gerçekçiliği (B)
+Soldaki grafikte test kaybı bir noktadan sonra yükselir: model eğitim verisini ezberlemeye başlar (aşırı öğrenme). Bu yüzden sabit 400 iterasyon ile erken durdurma ayrıca karşılaştırıldı (bölüm 6). Tek bölmedeki test F1'i, 71 APK'lık tek bir test parçasına dayandığı için 5×5 çapraz doğrulama ortalamasından (bölüm 5) sapabilir. RandomForest'ta eğitim F1'inin 1'e yakın olması bu yöntemde beklenen bir durumdur (her ağaç eğitim verisini tam öğrenir); genelleme test eğrisiyle okunur.
+
+
+## 5) Standart model grafikleri (sızıntısız tahminler, gruplu 5 parça)
+
+Her APK yalnızca test parçasındayken aldığı tahminle çizilir.
+
+| kume   |   roc_auc |   pr_auc |     f1 |
+|:-------|----------:|---------:|-------:|
+| A      |    0.9635 |   0.9694 | 0.9112 |
+| B      |    0.963  |   0.9682 | 0.8817 |
+| A+D    |    0.9666 |   0.9698 | 0.8848 |
+
+![](roc_pr.png)
+
+- **ROC eğrisi:** eşik değiştikçe yakalama oranı (zararlıların ne kadarı bulundu) ve yanlış alarm oranı. Sol üst köşeye ne kadar yakınsa o kadar iyi; köşegen şans düzeyidir.
+- **PR eğrisi:** bulunan zararlıların ne kadarının gerçekten zararlı olduğu (kesinlik) ve ne kadarının bulunduğu (duyarlılık). Yatay noktalı çizgi şans düzeyidir.
+
+![](karisiklik.png)
+
+- **Karışıklık matrisi:** sol üst doğru iyi huylu, sağ alt doğru zararlı; sağ üst yanlış alarm, sol alt kaçırılan zararlı.
+
+![](kalibrasyon.png)
+
+- **Kalibrasyon:** model "%80 zararlı" dediğinde gerçekten yaklaşık %80'i zararlı mı? Noktalı köşegene yakınlık iyi kalibrasyon demektir.
+
+
+### Öğrenme eğrisi (eğitim verisi büyüdükçe)
+
+![](ogrenme_egrisi.png)
+
+|   oran |   egitim_apk |   egitim_f1 |   egitim_std |   test_f1 |   test_std |
+|-------:|-------------:|------------:|-------------:|----------:|-----------:|
+|    0.1 |         39.8 |      0.3409 |       0.4147 |    0.4225 |     0.3907 |
+|    0.2 |         71.6 |      1      |       0      |    0.6119 |     0.1769 |
+|    0.4 |        190   |      1      |       0      |    0.7375 |     0.1742 |
+|    0.6 |        285.6 |      1      |       0      |    0.8015 |     0.1396 |
+|    0.8 |        380   |      1      |       0      |    0.8266 |     0.1097 |
+|    1   |        453.6 |      1      |       0      |    0.8399 |     0.1032 |
+
+Test eğrisi hâlâ yükseliyorsa daha fazla veri modeli iyileştirir; eğitim ile test arasındaki boşluk aşırı öğrenmenin büyüklüğünü gösterir.
+
+
+## 6) Erken durdurma (A+D, 5 tohum × 5 parça, aynı bölmeler)
+
+Erken durdurma: her eğitim parçasının %15'i iç doğrulama olarak ayrılır; doğrulama kaybı 30 iterasyon iyileşmezse eğitim durur. Test verisi iterasyon seçimine karışmaz.
+
+| metrik   |   sabit_400 |   erken_durdurma |    fark |   ci95_alt |   ci95_ust |      p |
+|:---------|------------:|-----------------:|--------:|-----------:|-----------:|-------:|
+| f1       |      0.83   |           0.8176 | -0.0123 |    -0.0529 |     0.0282 | 0.5359 |
+| mcc      |      0.7317 |           0.7133 | -0.0184 |    -0.0759 |     0.0391 | 0.5151 |
+| pr_auc   |      0.9405 |           0.9247 | -0.0157 |    -0.0497 |     0.0182 | 0.3479 |
+| roc_auc  |      0.9607 |           0.9521 | -0.0086 |    -0.0202 |     0.003  | 0.1399 |
+
+Seçilen iterasyon sayısı (25 parça):
+
+|   parca |   min |   medyan |   maks |   ort_egitim_sn_sabit |   ort_egitim_sn_erken |
+|--------:|------:|---------:|-------:|----------------------:|----------------------:|
+|      25 |    57 |      115 |    261 |                 0.961 |                 0.295 |
+
+## 7) Sensör ve konum gerçekçiliği (B)
 
 Literatürde emülatörün en bilinen izi sabit konum ve hareketsiz sensörlerdir. B ortamında her APK için SHA-256'dan türetilen tohumla tekrarlanabilir bir "cepte yürüyen kullanıcı" senaryosu üretilir ve emülatör konsoluna gerçek zamanlı gönderilir (GPS saniyede bir, sensörler saniyede 5 kez). Sensör adları gerçek yonga adlarıdır (ör. LSM6DSO). A ortamında konum ve sensörler sabittir.
 
 ![](sensor_senaryosu.png)
 
 
-## 6) SHAP
+## 8) SHAP
 
 ![](shap_ozet.png)
 
@@ -153,7 +219,7 @@ Literatürde emülatörün en bilinen izi sabit konum ve hareketsiz sensörlerdi
   dağılması, özelliğin az sayıda APK için belirleyici olduğunu gösterir.
 - `A__` tek ortam (A) davranışı, `D__` A ile B arasındaki fark (log1p(B) − log1p(A)) özelliğidir.
 
-## 9) SHAP (en etkili 20 özellik)
+### SHAP önem tablosu (en etkili 20 özellik)
 
 İlk 20 içinde fark (D__) özelliklerinin payı: **6.6%**
 
