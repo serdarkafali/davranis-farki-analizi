@@ -16,7 +16,6 @@ from ..dataset.manifest import Manifest
 from .modeller import Apk
 from .oturum import oturum, tablolari_olustur
 
-
 # Android'in herkese açık test anahtarı (AOSP "testkey"). İsteyen herkes bununla imzalar; ortak imza ortak geliştirici
 # demek değildir. Gruplamada kullanılırsa ilgisiz aileler tek dev gruba yığılır ve parçalar dengesizleşir.
 HERKESE_ACIK_SERTIFIKALAR = frozenset({"a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"})

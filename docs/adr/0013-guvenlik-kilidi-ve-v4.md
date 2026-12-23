@@ -35,10 +35,10 @@
   etmeyen sürüm yakalanmamalı. Sınav geçilmeden v4 başlatılmaz.
 
 ### v4 kampanyası
-- Paket başına tek APK, sınıf başına 600 hedef (toplam 1200), aile tavanı 60. v2'nin çalışma oranlarıyla (zararlı
+- Paket başına tek APK, sınıf başına 600 hedef (toplam 1200), aile tavanı 65. v2'nin çalışma oranlarıyla (zararlı
   %79, iyi %88) yaklaşık 1000 kullanılabilir APK beklenir.
 - Kod kopyaları elenir: paket adı farklı olsa da `classes*.dex` içeriği aynı olan APK'lardan biri kalır
-  (`dataset/kod.py`). İndirilen zararlılarda böyle 11 fazladan kopya bulundu.
+  (`dataset/kod.py`). İndirilen zararlılarda böyle 14 fazladan kopya bulundu (691 tekil paketten 677 farklı kod).
 - Gruplamada Android'in herkese açık test sertifikası yok sayılır: 602 aday zararlının 262'si bununla imzalı ve
   12'den fazla ilgisiz aileye ait; ortak grup sayılması çapraz doğrulama parçalarını bozuyordu.
 - Tur tur koşulur (`calistir --tur 3`): önce bütün APK'lar 1 kez, sonra 2., sonra 3. kez. Erken durdurulursa her
