@@ -137,6 +137,10 @@ def v2_sec(
     if kaynak_yol.resolve() == ay.manifest_yolu.resolve():
         raise typer.BadParameter("kaynak ile hedef manifest ayni olamaz; KAMPANYA'yi degistirin")
     ham = Manifest(kaynak_yol).satirlar()
+    from .dataset.kod import kod_ozetleri
+
+    typer.echo("Kod kopyalari araniyor (ilk seferde birkac dakika surer)...")
+    ozetler = kod_ozetleri([s for s in ham if s.uyumlu], ay.data_dir, ay.onbellek_dir / "kod_ozeti.json")
     secilen, oz = sec(
         ham,
         tohum=tohum,
@@ -144,6 +148,7 @@ def v2_sec(
         aile_tavani=aile_tavani,
         vt_bilinmiyor_kabul=vt_bilinmiyor_kabul,
         en_fazla_her_sinif=en_fazla,
+        kod_ozetleri=ozetler,
     )
     hedef_yol = ay.manifest_yolu
     if hedef_yol.exists():
@@ -151,6 +156,7 @@ def v2_sec(
     manifeste_yaz(secilen, Manifest(hedef_yol))
     typer.echo(
         f"Aday (uyumlu): {oz.adaylar} | paket tekrari elenen: {oz.paket_tekrari_elenen} | "
+        f"kod kopyasi elenen: {oz.kod_kopyasi_elenen} | "
         f"VT elenen: {oz.vt_elenen} | aile tavani elenen: {oz.aile_tavani_elenen} | denge elenen: {oz.dengeleme_elenen}"
     )
     typer.echo(f"SECILEN: {oz.secilen}  | iyi kaynaklari: {oz.iyi_kaynaklar}")
