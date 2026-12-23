@@ -92,3 +92,20 @@ def test_yoklama_raporu(tmp_path):
     yol = rapor({"A": a, "B": b}, {"A": [], "B": ["ca=ok"]}, tmp_path)
     metin = yol.read_text(encoding="utf-8")
     assert "| A | 1 | 1 |" in metin and "| B | 0 | 2 |" in metin
+
+
+def test_d_varyantlari_tanimlari():
+    from dfa.model.veri import Veri
+
+    XA = pd.DataFrame({"sc_read": [1.0, 0.0], "api_imei": [0.0, 2.0], "ag_dns": [1.0, 1.0]})
+    XB = pd.DataFrame({"sc_read": [2.0, 1.0], "api_imei": [1.0, 0.0], "ag_dns": [1.0, 0.0]})
+    v = Veri(
+        meta=pd.DataFrame({"y": [1, 0]}),
+        XA=XA,
+        XB=XB,
+        sutun_grubu={"sc_read": "sc", "api_imei": "api", "ag_dns": "ag"},
+    )
+    assert list(v.kume("Dapi").columns) == ["Dapi__api_imei", "Dapi__ag_dns"]
+    dik = v.kume("Dik")
+    assert dik.loc[0].tolist() == [0, 1, 0] and dik.loc[1].tolist() == [1, -1, -1]
+    assert list(v.kume("A+Dikapi").columns)[-2:] == ["Dikapi__api_imei", "Dikapi__ag_dns"]

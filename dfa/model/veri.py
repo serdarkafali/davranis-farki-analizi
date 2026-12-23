@@ -50,12 +50,18 @@ class Veri:
         )
 
     def kume(self, ad: str, gruplar: tuple[str, ...] = GRUPLAR) -> pd.DataFrame:
-        """Özellik kümeleri: A | B | A+B | D | A+D (önerilen) | A+B+D"""
+        """Özellik kümeleri: A | B | D | Dapi | Dik | Dikapi ve bunların "+" ile birleşimleri (ör. A+Dik)."""
         sutunlar = [c for c in self.XA.columns if self.sutun_grubu[c] in gruplar]
+        api = [c for c in sutunlar if self.sutun_grubu[c] in ("api", "ag")]
+        ikili = (self.XB[sutunlar] > 0).astype(int) - (self.XA[sutunlar] > 0).astype(int)
         par = {
             "A": self.XA[sutunlar].add_prefix("A__"),
             "B": self.XB[sutunlar].add_prefix("B__"),
             "D": self.D[sutunlar].add_prefix("D__"),
+            # ADR-0012: D'nin alternatif tanımları
+            "Dapi": self.D[api].add_prefix("Dapi__"),
+            "Dik": ikili.add_prefix("Dik__"),
+            "Dikapi": ikili[api].add_prefix("Dikapi__"),
         }
         return pd.concat([par[p] for p in ad.split("+")], axis=1)
 

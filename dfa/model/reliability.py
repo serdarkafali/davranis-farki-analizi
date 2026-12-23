@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -54,10 +55,10 @@ def summarize(scores: dict[str, FoldScores]) -> pd.DataFrame:
     return pd.DataFrame(satirlar)
 
 
-def paired_tests(scores: dict[str, FoldScores]) -> pd.DataFrame:
+def paired_tests(scores: dict[str, FoldScores], pairs: Sequence[tuple[str, str]] = PAIRS) -> pd.DataFrame:
     """Her çift ve metrik için düzeltilmiş eşleştirilmiş t-testi sonuçları."""
     satirlar = []
-    for zayif, guclu in PAIRS:
+    for zayif, guclu in pairs:
         for metrik in TEST_METRICS:
             r = corrected_resampled_ttest(scores[zayif], scores[guclu], metrik)
             satirlar.append(
@@ -180,3 +181,65 @@ def run(
     ]
     (cikti / "m1_rapor.md").write_text("\n".join(rapor), encoding="utf-8")
     log.info("Yazıldı: %s", cikti / "m1_rapor.md")
+
+
+# --- Fark vektörünün (D) farklı tanımları (ADR-0012) -------------------------------------------------
+# Tanımlar sonuca bakılmadan, sütun adına göre sabitlendi:
+#   Dapi   : D'nin yalnızca API/ağ sütunları (sistem çağrısı sayımları hariç; gürültüyü azaltmak için)
+#   Dik    : ikili fark: davranış B'de var A'da yok = +1, A'da var B'de yok = −1, değişmedi = 0 (Disarm mantığı)
+#   Dikapi : ikili fark, yalnızca API/ağ sütunları
+D_VARYANT_KUMELERI = ("A", "D", "Dapi", "Dik", "Dikapi", "A+D", "A+Dapi", "A+Dik", "A+Dikapi")
+D_VARYANT_CIFTLERI = (
+    ("A", "A+D"),
+    ("A", "A+Dapi"),
+    ("A", "A+Dik"),
+    ("A", "A+Dikapi"),
+    ("D", "Dapi"),
+    ("D", "Dik"),
+)
+
+
+def run_d_variants(
+    model_name: str = "LightGBM",
+    seeds: tuple[int, ...] = (1, 2, 3, 4, 5),
+    fast: bool = False,
+    subset: str = "all",
+    arm_workers: Sequence[str] = ("enes",),
+) -> Path:
+    """D'nin farklı tanımlarını A ile aynı bölmelerde karşılaştırır. Çıktı: sonuclar/<kampanya>/m1_d[_altküme]/"""
+    cikti = ayarlar().sonuc_dir / ("m1_d" if subset == "all" else f"m1_d_{subset}")
+    cikti.mkdir(parents=True, exist_ok=True)
+    v = select_subset(veri_kur(), subset, arm_workers)
+    y = v.meta["y"].to_numpy()
+    g = v.meta["grup_id"].to_numpy()
+    tum = modeller()
+    model = tum.get(model_name, tum["HistGB"])
+    if fast:
+        seeds = seeds[:2]
+    scores: dict[str, FoldScores] = {}
+    for kume in D_VARYANT_KUMELERI:
+        scores[kume] = repeated_group_cv(v.kume(kume), y, g, model, seeds=seeds)
+        log.info("%-9s F1=%.4f MCC=%.4f", kume, scores[kume].mean("f1"), scores[kume].mean("mcc"))
+    ozet = summarize(scores)
+    ozet.to_csv(cikti / "1_feature_set_summary.csv", index=False)
+    testler = paired_tests(scores, D_VARYANT_CIFTLERI)
+    testler.to_csv(cikti / "2_paired_tests.csv", index=False)
+    metin = [
+        f"# Fark vektörünün farklı tanımları · alt küme: {subset}\n",
+        f"Model: {model_name} · APK: {len(y)} (zararlı {int(y.sum())}, iyi huylu {int(len(y) - y.sum())}) · "
+        f"{len(seeds)} tohum × 5 parça, bütün kümeler aynı bölmelerde.\n",
+        "Tanımlar (sonuca bakılmadan sabitlendi): `Dapi` = D'nin yalnızca API/ağ sütunları; "
+        "`Dik` = ikili fark (B'de var A'da yok +1, tersi −1); `Dikapi` = ikili fark, yalnızca API/ağ.\n",
+        "## Özellik kümeleri\n",
+        ozet[["feature_set", "f1_mean", "f1_std", "mcc_mean", "mcc_std", "pr_auc_mean"]].to_markdown(
+            index=False
+        ),
+        "\n## Eşleştirilmiş testler (Nadeau–Bengio)\n",
+        f"Bu raporda {len(D_VARYANT_CIFTLERI)} çift × {len(TEST_METRICS)} metrik test edildi; tek bir p < 0,05 "
+        "çoklu test nedeniyle şans olabilir.\n",
+        testler.to_markdown(index=False),
+        "",
+    ]
+    yol = cikti / "m1_d_rapor.md"
+    yol.write_text("\n".join(metin), encoding="utf-8")
+    return yol
