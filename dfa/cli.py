@@ -533,6 +533,17 @@ def degerlendir(
         run(model, fast=hizli, subset=ad, arm_workers=arm)
 
 
+@app.command("rapor-tablolari")
+def rapor_tablolari():
+    """Hocanın istediği rapor tabloları: veri seti (kaynak, SDK, tekillik, aile), koşu durumu, ortam ve
+    kaynak kullanımı, eğitim eğrileri ve süreler, SHAP. Koşuların yapıldığı bilgisayarda çalıştırın.
+    Çıktı: sonuclar/<kampanya>/rapor/rapor_tablolari.md"""
+    _log_ayarla(False)
+    from .report.tables import run
+
+    konsol.print(f"Yazıldı: {run()}")
+
+
 @app.command("d-varyantlari")
 def d_varyantlari(
     model: str = typer.Option("LightGBM", help="Kullanılacak algoritma"),
