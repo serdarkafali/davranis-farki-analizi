@@ -6,6 +6,7 @@
 
 BMT440 Mobile Security course project: Serdar Kafalı, Harun Reşit Mercan, Enes Özmekik.
 
+> **Step-by-step setup (Turkish):** [KURULUM.md](KURULUM.md) · **Frida hooks:** [docs/kancalar.md](docs/kancalar.md)
 > **Docs:** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Decision records (ADR, Turkish)](docs/adr/) · [Contributing](CONTRIBUTING.md)
 > **Versions:** the code shown in the course presentation is the `v1` snapshot (first commit after the initial README). Development continues on `main`.
 
@@ -18,6 +19,17 @@ The same APK runs for 180 s in two identical emulators at the same time, with th
 strace, Frida and network records are collected in both environments. A behaviour difference vector
 (`D = log1p(B) − log1p(A)`, see [ADR-0004](docs/adr/0004-ortam-farki-vektoru.md)) is built from them and a machine-learning
 model classifies each APK.
+
+## Campaigns and main results
+
+| Campaign | Setup | Result |
+|---|---|---|
+| v1 | 895 APKs incl. repeated packages | A+B F1 0.892; drops to 0.868 when each package is kept once (duplicates inflated it) |
+| v2 | 676 APKs, one per package, balanced, family cap 30, realistic B | A F1 0.828, A+D 0.830 (p = 0.94): the difference vector does not improve a single-environment model |
+| v2k | Same 100 APKs, B layers off (control) | Mean A–B difference stays at re-run noise level (0.27 vs 0.28) |
+| v3 | Same 100 APKs, realistic network, triggers, 3 repeats per environment | Probe: 0/36 known emulator checks fire in B (23/36 in A). Per-sample evasion: 17 % of malware vs 8 % of benign (p = 0.31); 18 malware-only behaviour differences, none in benign apps |
+
+Full tables: `sonuclar/<campaign>/`. Decision records explain every choice ([docs/adr](docs/adr/)).
 
 ## Architecture
 
