@@ -128,8 +128,8 @@ Ağaç modellerinde epoch yoktur; LightGBM'de her iterasyon bir ağaç ekler. Sa
 
 | model        |   egitim_apk |   test_apk |   agac_iterasyon |   en_dusuk_test_kaybi_iterasyonu |   en_dusuk_test_kaybi |   test_f1_400 |   egitim_sn |   test_tahmin_ms |   apk_basina_ms |
 |:-------------|-------------:|-----------:|-----------------:|---------------------------------:|----------------------:|--------------:|------------:|-----------------:|----------------:|
-| LightGBM     |          496 |         71 |              400 |                              119 |                0.2858 |        0.7179 |        0.75 |              4.9 |            0.07 |
-| RandomForest |          496 |         71 |              400 |                               10 |              nan      |        0.7273 |        0.48 |             27.8 |            0.39 |
+| LightGBM     |          496 |         71 |              400 |                              119 |                0.2858 |        0.7179 |        0.72 |              4.3 |            0.06 |
+| RandomForest |          496 |         71 |              400 |                               10 |              nan      |        0.7273 |        0.49 |             27.9 |            0.39 |
 
 ## 5) Sensör ve konum gerçekçiliği (B)
 
