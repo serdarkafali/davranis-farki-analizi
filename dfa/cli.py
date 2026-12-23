@@ -22,6 +22,14 @@ app = typer.Typer(add_completion=False, help="BMT440 - Farkli analiz ortamlarind
 konsol = Console()
 
 
+@app.callback()
+def _baslangic() -> None:
+    """BMT440 - Farkli analiz ortamlarinda davranis farki analizi"""
+    from .konsol import donmayi_kapat
+
+    donmayi_kapat()
+
+
 def _log_ayarla(ayrinti: bool) -> None:
     logging.basicConfig(
         level=logging.DEBUG if ayrinti else logging.INFO,
