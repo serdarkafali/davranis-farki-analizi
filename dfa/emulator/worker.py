@@ -97,7 +97,13 @@ def _kaydet(apk: Apk, s: KosuSonucu, emu: Emulator, sure: int, tekrar: int) -> N
 
 
 def cift_analiz(
-    a: Emulator, b: Emulator, apk: Apk, apk_yolu: Path, sure: int | None = None, tekrar: int = 0
+    a: Emulator,
+    b: Emulator,
+    apk: Apk,
+    apk_yolu: Path,
+    sure: int | None = None,
+    tekrar: int = 0,
+    kaydet: bool = True,
 ) -> tuple[KosuSonucu, KosuSonucu]:
     bariyer = threading.Barrier(2)
     sonuclar: dict[str, KosuSonucu] = {}
@@ -132,12 +138,29 @@ def cift_analiz(
                 sonuclar[o] = KosuSonucu(ortam=o, hata=f"takildi: {sure + TAKILMA_PAYI_SN} sn icinde bitmedi")
     for o in ("A", "B"):
         sonuclar.setdefault(o, KosuSonucu(ortam=o, hata="sonuc yok"))
-    _db_dene(_kaydet, apk, sonuclar["A"], a, sure, tekrar)
-    _db_dene(_kaydet, apk, sonuclar["B"], b, sure, tekrar)
+    if kaydet:
+        _db_dene(_kaydet, apk, sonuclar["A"], a, sure, tekrar)
+        _db_dene(_kaydet, apk, sonuclar["B"], b, sure, tekrar)
     return sonuclar["A"], sonuclar["B"]
 
 
+def _guvenlik_bekle(deneme: int = 40) -> None:
+    """Emülatör açılmadan önce yalıtımı doğrular. Docker geçici olarak kapalıysa bekler; düzelmezse durur."""
+    from .guvenlik import on_kontrol
+
+    for i in range(deneme):
+        try:
+            return on_kontrol()
+        except SystemExit as e:
+            if i == deneme - 1:
+                raise
+            log.warning("%s\n15 sn sonra yeniden denenecek (%d/%d)", e, i + 1, deneme)
+            if _dur.wait(15):
+                raise
+
+
 def _emulatorleri_ac(cift_no: int) -> tuple[Emulator, Emulator]:
+    _guvenlik_bekle()
     pa, pb = cift_portlari(cift_no)
     a = baslat(pa, "A", pcap=pcap_yolu(pa))
     b = baslat(pb, "B", pcap=pcap_yolu(pb))

@@ -134,5 +134,9 @@ dfa/model           Difference vector, models, threshold tuning, experiments, SH
 
 - Malware is stored as password-protected ZIPs (password: `infected`). It is unpacked into
   `data/tmp` only during analysis and deleted afterwards. If Windows Defender removes these files,
-  add `data\tmp` to the Defender exclusions.
+  add only `data\tmp` to the Defender exclusions.
+- Three independent isolation layers (in-guest firewall lock verified before every install, a Windows Firewall
+  outbound block on the emulator, services bound to 127.0.0.1) are described in
+  [ADR-0013](docs/adr/0013-guvenlik-kilidi-ve-v4.md). `python -m dfa guvenlik-kontrol` tests them from inside
+  the emulator; bulk runs refuse to start if a check fails.
 - The emulator has no internet access. All DNS and HTTP(S) requests go to the fake network service.

@@ -74,6 +74,7 @@ class HTTP(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "nginx"
     sys_version = ""
+    timeout = 60  # HTTP konuşmayan (ham TCP) istemciler iş parçacığını sonsuza dek tutmasın
 
     def _cevap(self):
         uzunluk = int(self.headers.get("Content-Length") or 0)

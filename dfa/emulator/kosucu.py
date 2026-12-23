@@ -28,6 +28,7 @@ import frida
 from ..config import ayarlar
 from .adb import AdbHatasi
 from .ag import ca_dosyasi, ca_kur, internet_dogrula
+from .guvenlik import kilit_dogrula, kilitle
 from .layers import AGENT_LAYERS, APPS, CPU, SENSOR, USER_DATA
 from .persona import apply_user_data, install_persona_apps
 from .realism import apply_cpu_mask, fingerprint_notes, start_sensors
@@ -243,6 +244,8 @@ def kosu_yap(
         adb.snapshot_yukle(f"temiz_{ortam}")
         adb.acilis_bekle(90)
         adb.root()
+        # Güvenlik: hiçbir uygulama kurulmadan önce ağ kilidi. Kurulamazsa hata fırlatır, APK hiç kurulmaz.
+        ortak_notlar.append(kilitle(adb))
         _saati_esitle(adb)  # snapshot misafir saatini dondurur; host saatine eşitle
         frida_baslat(adb)
         if ay.ag_gercekci:  # iki ortamda da aynı: CA tanıtılır, "internet var" doğrulanır
@@ -258,6 +261,7 @@ def kosu_yap(
             cihaz_notlari += install_persona_apps(adb, ay.persona_uygulama_dir)
 
         # 2) kurulum
+        kilit_dogrula(adb)  # ağ arayüzleri kapatılıp açıldı; kilit hâlâ yerinde mi?
         ok, mesaj = adb.kur(apk_yolu)
         if not ok:
             raise RuntimeError(f"kurulum: {mesaj}")
