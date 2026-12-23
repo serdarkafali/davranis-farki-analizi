@@ -533,6 +533,20 @@ def degerlendir(
         run(model, fast=hizli, subset=ad, arm_workers=arm)
 
 
+@app.command("d-varyantlari")
+def d_varyantlari(
+    model: str = typer.Option("LightGBM", help="Kullanılacak algoritma"),
+    hizli: bool = typer.Option(False, "--hizli", help="2 tohum (hızlı deneme)"),
+    alt_kume: str = typer.Option("all", help="all | x86 | unique | x86_unique"),
+):
+    """Fark vektörünün (D) farklı tanımlarını A ile aynı bölmelerde karşılaştırır (ADR-0012).
+    Çıktı: sonuclar/<kampanya>/m1_d/m1_d_rapor.md"""
+    _log_ayarla(False)
+    from .model.reliability import run_d_variants
+
+    konsol.print(f"Yazıldı: {run_d_variants(model, fast=hizli, subset=alt_kume)}")
+
+
 @app.command("kontrol-karsilastir")
 def kontrol_karsilastir(
     acik_db: str = typer.Option(
