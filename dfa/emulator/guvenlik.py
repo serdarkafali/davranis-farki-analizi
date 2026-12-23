@@ -18,8 +18,8 @@ from __future__ import annotations
 import logging
 import os
 import socket
-import subprocess
 from dataclasses import dataclass
+from typing import Any
 
 from .adb import Adb
 
@@ -123,28 +123,72 @@ class Denetim:
     zorunlu: bool = True
 
 
+DUVAR_ANAHTARI = r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy"
+PROFILLER = ("DomainProfile", "StandardProfile", "PublicProfile")
+EMULATOR_PROGRAMLARI = ("qemu-system-x86_64.exe", "qemu-system-x86_64-headless.exe")
+
+
+def engellenen_programlar(kurallar: list[str]) -> set[str]:
+    """Kayıt defterindeki kural metinlerinden (`v2.31|Action=Block|Active=TRUE|Dir=Out|App=...|`) dışarı çıkışı
+    bütünüyle engellenen programlar. Yalnızca belirli adres, port, protokol ya da profil için geçerli kural sayılmaz."""
+    sonuc = set()
+    for k in kurallar:
+        alan = dict(p.split("=", 1) for p in k.split("|") if "=" in p)
+        daraltan = {"Profile", "Protocol", "LPort", "RPort", "RA4", "RA6", "LA4", "LA6"} & alan.keys()
+        if (
+            alan.get("Name", "").startswith(GUVENLIK_DUVARI_KURALI)
+            and alan.get("Action") == "Block"
+            and alan.get("Active") == "TRUE"
+            and alan.get("Dir") == "Out"
+            and not daraltan
+        ):
+            sonuc.add(os.path.expandvars(alan.get("App", "")).replace("/", "\\").lower())
+    return sonuc
+
+
+def _duvari_oku() -> tuple[list[str], list[str]]:
+    """(kural metinleri, kapalı profiller). Kayıt defterinden okunur: `Get-NetFirewallRule` yönetici olmayan
+    pencerede "Erişim engellendi" verebiliyor; kayıt defteri okuması yönetici hakkı istemez."""
+    import winreg  # yalnızca Windows'ta vardır
+
+    w: Any = winreg
+    kurallar = []
+    with w.OpenKey(w.HKEY_LOCAL_MACHINE, DUVAR_ANAHTARI + r"\FirewallRules") as a:
+        for n in range(w.QueryInfoKey(a)[1]):
+            kurallar.append(str(w.EnumValue(a, n)[1]))
+    kapali = []
+    for profil in PROFILLER:
+        with w.OpenKey(w.HKEY_LOCAL_MACHINE, DUVAR_ANAHTARI + "\\" + profil) as a:
+            if w.QueryValueEx(a, "EnableFirewall")[0] != 1:
+                kapali.append(profil)
+    return kurallar, kapali
+
+
 def _guvenlik_duvari() -> Denetim:
+    from pathlib import Path
+
+    from ..config import ayarlar
+
     ad = "Windows güvenlik duvarı emülatörün dışarı çıkışını engelliyor"
     if os.name != "nt":
         return Denetim(ad, True, "Windows değil; bu katman yok", zorunlu=False)
-    betik = (
-        f"$k = Get-NetFirewallRule -DisplayName '{GUVENLIK_DUVARI_KURALI}*' -ErrorAction SilentlyContinue | "
-        "Where-Object { $_.Enabled -eq 'True' -and $_.Action -eq 'Block' -and $_.Direction -eq 'Outbound' }; "
-        "$p = Get-NetFirewallProfile | Where-Object { $_.Enabled -ne 'True' }; "
-        'Write-Output "$(@($k).Count) $(@($p).Count)"'
-    )
     try:
-        r = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", betik], capture_output=True, text=True, timeout=60
-        )
-        kural, kapali = (int(x) for x in r.stdout.split()[-2:])
-    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-        return Denetim(ad, False, f"okunamadı: {e}")
+        kurallar, kapali = _duvari_oku()
+    except OSError as e:
+        return Denetim(ad, False, f"güvenlik duvarı ayarı okunamadı ({e}); kural var mı yok mu bilinmiyor")
     if kapali:
-        return Denetim(ad, False, "Windows güvenlik duvarı bazı ağ profillerinde KAPALI; açın")
-    if not kural:
-        return Denetim(ad, False, "kural yok: scripts\\guvenlik.ps1 dosyasını yönetici olarak çalıştırın")
-    return Denetim(ad, True, f"{kural} kural etkin")
+        return Denetim(ad, False, f"Windows güvenlik duvarı şu profillerde KAPALI: {', '.join(kapali)}")
+    engelli = engellenen_programlar(kurallar)
+    kok = Path(ayarlar().emulator).parent
+    eksik = [
+        p.name
+        for p in kok.rglob("qemu-system-x86_64*.exe")
+        if p.name in EMULATOR_PROGRAMLARI and str(p).lower() not in engelli
+    ]
+    if not engelli or eksik:
+        neden = f"engellenmeyen program: {', '.join(eksik)}" if engelli else "kural yok"
+        return Denetim(ad, False, f"{neden}; scripts\\guvenlik.ps1 dosyasını yönetici olarak çalıştırın")
+    return Denetim(ad, True, f"{len(engelli)} program engelli")
 
 
 def _ev_agi_ip() -> str:

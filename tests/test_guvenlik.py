@@ -55,3 +55,27 @@ def test_on_kontrol_zorunlu_denetimde_durur(monkeypatch):
         g.on_kontrol()
     monkeypatch.setattr(g, "bilgisayari_denetle", lambda: [g.Denetim("x", False, "bilgi", zorunlu=False)])
     g.on_kontrol()
+
+
+KURAL = r"v2.31|Action=Block|Active=TRUE|Dir=Out|App=C:\Sdk\qemu-system-x86_64.exe|Name=DFA emulator cikis engeli - q|"
+
+
+def test_duvar_kurali_kayit_defteri_metninden_okunur():
+    assert g.engellenen_programlar([KURAL, "v2.31|Action=Allow|Dir=In|Name=Baska|"]) == {
+        r"c:\sdk\qemu-system-x86_64.exe"
+    }
+
+
+@pytest.mark.parametrize(
+    "bozuk",
+    [
+        KURAL.replace("Block", "Allow"),
+        KURAL.replace("TRUE", "FALSE"),
+        KURAL.replace("Dir=Out", "Dir=In"),
+        KURAL.replace("|Dir=Out", "|Dir=Out|Protocol=6|RPort=80"),  # yalnızca bir portu kapatır
+        KURAL.replace("|Dir=Out", "|Dir=Out|Profile=Public"),  # ev ağında geçersiz
+        KURAL.replace("DFA emulator", "Baska"),
+    ],
+)
+def test_etkisiz_ya_da_dar_kural_sayilmaz(bozuk):
+    assert g.engellenen_programlar([bozuk]) == set()
