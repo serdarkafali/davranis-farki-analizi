@@ -4,6 +4,8 @@ import dataclasses
 import subprocess
 import sys
 
+import psutil
+
 from dfa.config import ayarlar
 from dfa.emulator.yonetici import eski_ornegi_temizle
 
@@ -20,7 +22,7 @@ def test_yalnizca_ayni_avd_kapatilir_ve_kilitler_silinir(tmp_path):
     eski, baska = _uyuyan("t_5556"), _uyuyan("t_5554")
     try:
         eski_ornegi_temizle("t_5556", tmp_path)
-        assert eski.wait(timeout=10) != 0
+        assert not psutil.pid_exists(eski.pid)  # süreç gerçekten kapandı
         assert baska.poll() is None
         assert [p.name for p in (tmp_path / "t_5556.avd").iterdir()] == ["config.ini"]
         assert len(list((tmp_path / "t_5554.avd").glob("*.lock"))) == 2
