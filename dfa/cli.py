@@ -18,7 +18,11 @@ from rich.table import Table
 
 from .config import ayarlar
 
-app = typer.Typer(add_completion=False, help="BMT440 - Farkli analiz ortamlarinda davranis farki analizi")
+app = typer.Typer(
+    add_completion=False,
+    help="BMT440 - Farkli analiz ortamlarinda davranis farki analizi",
+    pretty_exceptions_show_locals=False,  # hata çıktısı değişken değerlerini (API anahtarları) göstermesin
+)
 konsol = Console()
 
 
