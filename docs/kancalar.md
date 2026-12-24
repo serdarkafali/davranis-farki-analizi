@@ -35,8 +35,8 @@ iki ortamda aynı araçlar). Tek istisna `WifiInfo.getSSID`: yalnızca B'de değ
 | Tür | Kanca sayısı |
 |---|---|
 | Java metot kancası | 58 |
-| Native (libc) kancası | 11 |
-| **Toplam** | **69** |
+| Native (libc) kancası | 13 |
+| **Toplam** | **71** |
 | Ayrıca: B'de değeri değiştirilen statik `Build` alanı (kanca değil, alan ataması) | 21 |
 | Ayrıca: sistem çağrıları (strace, kanca değil; bütün sistem çağrıları) | hepsi |
 
@@ -81,7 +81,7 @@ iki ortamda aynı araçlar). Tek istisna `WifiInfo.getSSID`: yalnızca B'de değ
 
 | # | Fonksiyon | Kayıt | B'de | Neden |
 |---|---|---|---|---|
-| 1 | `getaddrinfo` | ag (dns) | değişmez | Uygulamanın kendi DNS sorguları |
+| 1 | `getaddrinfo`, `android_getaddrinfofornet`, `android_getaddrinfofornetcontext` (3 fonksiyon) | ag (dns) | değişmez | Uygulamanın kendi DNS sorguları. Son ikisi v4'te eklendi: Java katmanı ad sorgularını bunlarla yapar (v1–v3'te kaydedilmiyordu; o sürümlerde toplam 69 kanca vardı) |
 | 2 | `connect` | ag / kontrol | Frida portuna (27042/27043) bağlantı reddedilir | Ağ bağlantıları; Frida tespiti |
 | 3–4 | `send`, `sendto` | ag (bayt) | değişmez | Gönderilen veri miktarı |
 | 5–10 | `access`, `open`, `openat`, `fopen`, `stat`, `lstat` | kontrol | qemu izleri için var olmayan yol | Native koddan dosya izi kontrolü |

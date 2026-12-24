@@ -44,6 +44,13 @@
 - Tur tur koşulur (`calistir --tur 3`): önce bütün APK'lar 1 kez, sonra 2., sonra 3. kez. Erken durdurulursa her
   APK'nın tekrar sayısı dengeli kalır. Tur 1 sınıflandırma için, en az 2 tur kaçınma skoru için gerekir.
 
+## Koşudan önce bulunan ölçüm hatası
+
+Pozitif kontrol hazırlığında, v1–v3'te Java kodundan yapılan ad sorgularının (DNS) kaydedilmediği görüldü: yalnızca
+`getaddrinfo` kancalıydı, Android'in Java katmanı ise `android_getaddrinfofornet` çağırır. v3'ün A koşularında 6669 URL
+isteğine karşı 27 DNS olayı vardı. v4'te üç fonksiyon da kancalıdır (iç içe çağrı bir kez sayılır). Eski kampanyalarda
+`ag_dns_*` özellikleri eksiktir; URL, bağlantı ve pcap özellikleri bundan etkilenmez.
+
 ## Sınırlar
 
 - Hiçbir yalıtım %100 değildir: emülatörün kendisindeki bilinmeyen bir açık (VM kaçışı) bu katmanların dışındadır.
