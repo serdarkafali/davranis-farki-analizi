@@ -163,7 +163,11 @@ def _emulatorleri_ac(cift_no: int) -> tuple[Emulator, Emulator]:
     _guvenlik_bekle()
     pa, pb = cift_portlari(cift_no)
     a = baslat(pa, "A", pcap=pcap_yolu(pa))
-    b = baslat(pb, "B", pcap=pcap_yolu(pb))
+    try:
+        b = baslat(pb, "B", pcap=pcap_yolu(pb))
+    except BaseException:
+        _kapat(a)  # B açılmazsa A sahipsiz kalmasın
+        raise
     return a, b
 
 

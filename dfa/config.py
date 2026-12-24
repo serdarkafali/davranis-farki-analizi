@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import socket
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -33,14 +33,14 @@ def _varsayilan_sdk() -> str:
 @dataclass(frozen=True)
 class Ayarlar:
     # --- Veri seti ---
-    mb_auth_key: str
+    mb_auth_key: str = field(repr=False)
     data_dir: Path
     emu_api_level: int
     emu_arm_translation: bool
     hedef_zararli: int
     hedef_iyi: int
     # --- Veritabanı / backend ---
-    database_url: str
+    database_url: str = field(repr=False)
     apk_kaynak_url: str  # boşsa APK'lar yerel data klasöründen okunur
     # --- Emülatör ---
     android_sdk: Path
@@ -65,7 +65,9 @@ class Ayarlar:
     tekrar_sayisi: int  # v3: her APK aynı çiftte art arda kaç kez koşulsun (örnek başına kaçınma skoru için)
     tetikle: bool  # v3: uygulama başlayınca Erişilebilirlik vb. özel erişimler verilir (A ve B'de aynı)
     kampanya: str  # boş = v1; "v2" -> ayrı manifest, ham kayıt ve pcap klasörleri (v1 verisi bozulmaz)
-    vt_api_key: str  # VirusTotal (iyi huylu APK'ların temiz olduğunu doğrulamak için; boşsa kontrol atlanır)
+    vt_api_key: str = field(
+        repr=False
+    )  # VirusTotal (iyi huylu APK'ların temiz olduğunu doğrulamak için; boşsa kontrol atlanır)
 
     # Türetilen klasörler
     @property

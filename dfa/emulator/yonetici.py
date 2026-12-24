@@ -14,8 +14,10 @@ host'taki sahte servislere çıkış serbesttir (doğrudan IP'ye bağlanma denem
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import random
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass
@@ -96,6 +98,30 @@ def avd_olustur(ad: str, zorla: bool = False) -> None:
     config.write_text("\n".join(f"{k}={v}" for k, v in satirlar.items()) + "\n", encoding="utf-8")
 
 
+def eski_ornegi_temizle(ad: str, avd_home: Path) -> None:
+    """Önceki koşudan kalan emülatörü ve kilit dosyalarını temizler; yalnızca `ad` adlı AVD'ye dokunur.
+
+    Bilgisayar ya da pencere koşu sırasında kapatılınca emülatör `*.lock` dosyalarını silemez; sonraki açılış
+    "Running multiple emulators with the same AVD" hatası verir. Aynı AVD'yi kullanan süreç yaşıyorsa kapatılır.
+    """
+    import psutil
+
+    kalan = []
+    for s in psutil.process_iter(["cmdline"]):
+        komut = s.info["cmdline"] or []
+        if ad in komut or f"@{ad}" in komut:
+            log.warning("Önceki koşudan kalan emülatör kapatılıyor: %s (pid %d)", ad, s.pid)
+            with contextlib.suppress(psutil.Error):
+                s.kill()
+                kalan.append(s)
+    psutil.wait_procs(kalan, timeout=20)
+    for kilit in (avd_home / f"{ad}.avd").glob("*.lock"):
+        try:
+            shutil.rmtree(kilit) if kilit.is_dir() else kilit.unlink()
+        except OSError as e:
+            raise AdbHatasi(f"{kilit.name} silinemedi, {ad} hâlâ açık olabilir: {e}") from e
+
+
 def baslat(port: int, ortam: str | None, salt_okunur: bool = True, pcap: Path | None = None) -> Emulator:
     ay = ayarlar()
     args = [
@@ -131,6 +157,7 @@ def baslat(port: int, ortam: str | None, salt_okunur: bool = True, pcap: Path | 
     if pcap:
         pcap.parent.mkdir(parents=True, exist_ok=True)
         args += ["-tcpdump", str(pcap)]
+    eski_ornegi_temizle(avd_adi(port), ay.avd_home)
     log.info("Emülatör başlatılıyor: port=%d ortam=%s", port, ortam or "-")
     log_dir = ay.data_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
