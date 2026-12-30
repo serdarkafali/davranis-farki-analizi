@@ -20,6 +20,7 @@ import logging
 import shutil
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -44,6 +45,14 @@ STRACE_HARIC = (
 )
 _paket_onbellek: dict[str, str] = {}
 STRACE_KAPALI = False  # sadece hata ayıklama: `emu-test --strace-yok` bunu True yapar
+# Web arayüzü koşuyu buradan izler: (ortam, aşama adı, o ana kadarki Frida olayları). Koşuyu etkilemez.
+izleyici: Callable[[str, str, list[dict]], None] | None = None
+
+
+def _bildir(ortam: str, asama: str, olaylar: list[dict]) -> None:
+    if izleyici is not None:
+        with contextlib.suppress(Exception):  # gösterim hatası analizi asla bozmasın
+            izleyici(ortam, asama, olaylar)
 
 
 def _saati_esitle(adb) -> None:
@@ -241,6 +250,7 @@ def kosu_yap(
 
     try:
         # 1) temiz başlangıç
+        _bildir(ortam, "temizlik", olaylar)
         adb.snapshot_yukle(f"temiz_{ortam}")
         adb.acilis_bekle(90)
         adb.root()
@@ -261,6 +271,7 @@ def kosu_yap(
             cihaz_notlari += install_persona_apps(adb, ay.persona_uygulama_dir)
 
         # 2) kurulum
+        _bildir(ortam, "kurulum", olaylar)
         kilit_dogrula(adb)  # ağ arayüzleri kapatılıp açıldı; kilit hâlâ yerinde mi?
         ok, mesaj = adb.kur(apk_yolu)
         if not ok:
@@ -277,6 +288,7 @@ def kosu_yap(
 
         # 3) eş zamanlı başlangıç: bariyer SPAWN'DAN ÖNCE. Android, askıdaki bir uygulamayı ~10 sn
         #    içinde ayağa kalkmazsa öldürür; bu yüzden askıda geçen süre olabildiğince kısa tutulur.
+        _bildir(ortam, "baslatma", olaylar)
         bariyer_bekle()
         t_askiya = time.time()
         pid, cihaz = _spawn(emu, adb, cihaz, paket, sonuc)
@@ -304,6 +316,7 @@ def kosu_yap(
             sonuc.notlar.append("ajan 'hazir' mesajı 6 sn'de gelmedi")
         cihaz.resume(pid)
         sonuc.baslangic = time.time()
+        _bildir(ortam, "izleme", olaylar)
         if SENSOR in katman:  # konum rotası, ivmeölçer titreşimi, azalan pil
             sensor_surucu = start_sensors(adb, emu.port, sha256, sure)
         # strace, uygulama devam ettirildikten HEMEN SONRA bağlanır. Askıdaki (Frida spawn) sürece
@@ -373,6 +386,7 @@ def kosu_yap(
                 oturum.detach()
             except Exception:
                 log.debug("Frida oturumu kapatılamadı", exc_info=True)
+        _bildir(ortam, "kayit", olaylar)
         _kayitlari_topla(emu, hedef, olaylar, sonuc, sure, tekrar)
         try:
             adb.kaldir(paket)

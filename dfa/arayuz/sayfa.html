@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>APK Davranış Analizi</title>
+<style>
+:root{--ink:#142233;--soft:#54657a;--line:#d5dde6;--bg:#f3f6f9;--card:#fff;--a:#2458a6;--b:#1d7a5f;--bad:#b3362b;--good:#1d7a5f;--warn:#8a5a00;--warnbg:#fdf4e0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{background:#14365c;color:#fff;padding:18px 28px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+header h1{font-size:21px;margin:0}header p{margin:0;color:#c6d6e8;font-size:14px}
+#hazir{margin-left:auto;font-size:14px;background:none;color:#fff;border:1px solid #5f82a8;border-radius:6px;padding:5px 12px;cursor:pointer}
+main{max-width:1240px;margin:0 auto;padding:22px;display:grid;grid-template-columns:330px minmax(0,1fr);gap:22px;align-items:start}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
+h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:26px 0 8px}
+p{margin:0 0 10px}.soft{color:var(--soft);font-size:14px}
+#birak{display:block;border:2px dashed #9db2c8;border-radius:8px;padding:26px 14px;text-align:center;cursor:pointer}
+#birak.ust,#birak:hover,#birak:focus-within{border-color:var(--a);background:#eef4fb}
+#birak b{display:block}#dosya{position:absolute;opacity:0;width:1px;height:1px}
+button.ana,button.yan{font:inherit;border-radius:6px;padding:8px 14px;cursor:pointer;border:1px solid var(--a)}
+button.ana{background:var(--a);color:#fff}button.yan{background:#fff;color:var(--a)}button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid #8fb6e8;outline-offset:1px}
+.sira{display:flex;gap:8px;flex-wrap:wrap}.sira [data-rast]{flex:1;padding:7px 4px;font-size:14px;white-space:nowrap}
+#ara{width:100%;font:inherit;padding:8px 10px;border:1px solid #9db2c8;border-radius:6px;margin:10px 0 8px}
+#liste{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto;border-top:1px solid var(--line)}
+#liste button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:7px 4px;font:14px/1.35 inherit;font-family:inherit;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+#liste button:hover{background:#eef4fb}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 16px;margin:0 0 14px;font-size:15px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+.mono{font-family:Consolas,monospace;font-size:13px}
+.uyari{background:var(--warnbg);color:#5f3e00;border-radius:6px;padding:10px 12px;margin:12px 0;font-size:15px}.hata{background:#fbe9e7;color:#7d221a}
+.serit{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.ort{border:1px solid var(--line);border-top:4px solid var(--a);border-radius:6px;padding:12px 14px;min-width:0}.ort.B{border-top-color:var(--b)}
+.ort h3{margin:0 0 4px}.adim{font-weight:600}.sayac{font-size:26px;font-weight:600;line-height:1.2}
+.son{font-size:13px;color:var(--soft);min-height:60px;overflow-wrap:anywhere}
+.cubuk{height:8px;background:#e3e9f0;border-radius:4px;overflow:hidden;margin:12px 0 6px}.cubuk i{display:block;height:100%;background:var(--a);width:0;transition:width .8s linear}
+.karar{font-size:34px;font-weight:700;line-height:1.15;margin:2px 0 4px}.kotu{color:var(--bad)}.iyi{color:var(--good)}
+.olcek{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,#cfe8df 0 50%,#f3d3cf 50%);margin:26px 0 38px}
+.olcek i{position:absolute;top:-5px;width:4px;height:26px;background:var(--ink);border-radius:2px;transform:translateX(-2px)}
+.olcek span{position:absolute;top:22px;font-size:13px;color:var(--soft)}.olcek em{position:absolute;top:-25px;font-style:normal;font-size:13px;font-weight:600;transform:translateX(-50%)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}th{color:var(--soft);font-weight:600}td.s,th.s{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.fark td{background:#f5f9f3}
+.etki{display:grid;grid-template-columns:1fr 1fr;width:150px}.etki i{height:12px;display:block}.etki .n{justify-self:end;background:var(--good)}.etki .p{background:var(--bad)}.etki>div{display:grid}.etki>div:first-child{border-right:1px solid var(--ink)}
+#kontroller{list-style:none;padding:0;margin:0;font-size:14px}#kontroller li{padding:5px 0;border-bottom:1px solid var(--line)}
+@media(max-width:860px){main{grid-template-columns:1fr;padding:14px}.serit{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>APK Davranış Analizi</h1>
+  <p>Aynı uygulama iki ortamda çalışır, model davranışına bakıp karar verir</p>
+  <button id="hazir" type="button" aria-expanded="false" aria-controls="hazirlik">Hazırlık denetleniyor…</button>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>APK yükle</h2>
+      <label id="birak"><input type="file" id="dosya" accept=".apk,.zip"><b>Dosyayı buraya bırakın</b><span class="soft">ya da tıklayıp seçin (.apk veya MalwareBazaar .zip)</span></label>
+    </section>
+    <section style="margin-top:16px">
+      <h2>Kayıtlı örnek dene</h2>
+      <p class="soft">Daha önce iki ortamda koşturduğumuz APK'lar. Emülatör gerekmez.</p>
+      <div class="sira"><button class="yan" type="button" data-rast="zararli">Rastgele zararlı</button><button class="yan" type="button" data-rast="iyi">Rastgele temiz</button></div>
+      <input id="ara" type="search" placeholder="Paket adı, aile ya da SHA ara" aria-label="Kayıtlı örneklerde ara">
+      <ul id="liste"></ul>
+    </section>
+  </div>
+  <div>
+    <section id="hazirlik" hidden style="margin-bottom:16px"><h2>Canlı analiz için gerekenler</h2><ul id="kontroller"></ul></section>
+    <section id="sahne" aria-live="polite">
+      <h2>Nasıl çalışır?</h2>
+      <p>Bir APK yükleyin. Uygulama iki emülatörde aynı anda 180 saniye çalıştırılır: Ortam A sıradan bir emülatör, Ortam B gerçek telefona benzetilmiş hâlidir. Kaydedilen davranış modele verilir ve sonuç burada görünür. Toplam süre yaklaşık 5–6 dakikadır.</p>
+      <p>Hemen görmek için soldan kayıtlı bir örnek seçin.</p>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), sahne=$("#sahne");
+// Bütün metinler textContent ile yazılır: APK'dan gelen adlar HTML olarak yorumlanmaz.
+function el(t,o={},...c){const e=document.createElement(t);for(const[k,v]of Object.entries(o)){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="style")e.style.cssText=v;else e.setAttribute(k,v)}e.append(...c.flat().filter(x=>x!==null&&x!==undefined));return e}
+async function api(y,g){const r=await fetch(y,g?{method:"POST",headers:{"X-DFA":"1"},body:g===true?null:g}:{});const j=await r.json().catch(()=>({error:"Sunucudan cevap alınamadı"}));if(!r.ok)throw Error(j.error||"Hata");return j}
+const sayi=n=>Number(n).toLocaleString("tr-TR"), yuzde=x=>x>.999?"%99,9+":x<.001?"%0,1'den az":"%"+(100*x).toLocaleString("tr-TR",{maximumFractionDigits:1});
+const goster=(...c)=>sahne.replaceChildren(...c.flat().filter(Boolean));
+const hata=e=>el("div",{class:"uyari hata",role:"alert"},e.message||String(e));
+let ornek=[],canliHazir=false,sayac=null,mesgul=false;
+
+async function hazirlik(){try{const h=await api("/api/hazir");const ek=h.live.filter(x=>!x.ok);canliHazir=!ek.length;
+  $("#hazir").textContent=!h.model?(h.model_error?"Model yüklenemedi":"Model hazırlanıyor…"):canliHazir?"Canlı analiz hazır":"Canlı analiz kapalı: "+ek.length+" eksik";
+  $("#kontroller").replaceChildren(...h.live.map(x=>el("li",{},(x.ok?"✓ ":"✗ ")+x.name,x.ok?"":el("div",{class:"soft"},x.hint))));
+  if(!h.model&&!h.model_error)return setTimeout(hazirlik,1500);
+  if(h.model&&!ornek.length){ornek=await api("/api/ornekler");listele()}
+ }catch(e){$("#hazir").textContent="Sunucuya ulaşılamıyor";setTimeout(hazirlik,4000)}}
+$("#hazir").onclick=()=>{const k=$("#hazirlik");k.hidden=!k.hidden;$("#hazir").setAttribute("aria-expanded",String(!k.hidden));if(!k.hidden)hazirlik()};
+function listele(){const q=$("#ara").value.trim().toLowerCase();const s=ornek.filter(o=>!q||(o.package+" "+o.family+" "+o.sha256).toLowerCase().includes(q));
+  $("#liste").replaceChildren(...s.slice(0,60).map(o=>el("li",{},el("button",{type:"button",onclick:()=>kayitli(o.sha256)},o.package,el("div",{class:"soft"},o.label==="iyi"?"temiz":o.family)))));if(!s.length)$("#liste").append(el("li",{class:"soft"},"Eşleşen örnek yok"))}
+$("#ara").oninput=listele;
+document.querySelectorAll("[data-rast]").forEach(b=>b.onclick=()=>{const s=ornek.filter(o=>o.label===b.dataset.rast);if(s.length)kayitli(s[Math.floor(Math.random()*s.length)].sha256)});
+
+async function kayitli(sha){if(mesgul)return;mesgul=true;goster(el("p",{},"Model bu uygulama çıkarılarak yeniden eğitiliyor ve tahmin yapılıyor…"));try{sonuc(await api("/api/kayitli?sha="+sha,true))}catch(e){goster(hata(e))}finally{mesgul=false}}
+
+const birak=$("#birak");
+["dragover","dragenter"].forEach(t=>birak.addEventListener(t,e=>{e.preventDefault();birak.classList.add("ust")}));
+["dragleave","drop"].forEach(t=>birak.addEventListener(t,e=>{e.preventDefault();birak.classList.remove("ust")}));
+birak.addEventListener("drop",e=>yukle(e.dataTransfer.files[0]));$("#dosya").onchange=e=>{yukle(e.target.files[0]);e.target.value=""};
+async function yukle(f){if(!f||mesgul)return;mesgul=true;goster(el("p",{},f.name+" okunuyor…"));
+  try{const k=await api("/api/yukle?ad="+encodeURIComponent(f.name),f);await hazirlik();kimlik(k)}catch(e){goster(hata(e))}finally{mesgul=false}}
+function kimlik(k){const b=el("button",{class:"ana",type:"button",onclick:async()=>{b.disabled=true;try{await api("/api/canli?sha="+k.sha256,true);izle()}catch(e){b.disabled=false;n.replaceChildren(hata(e))}}},"Canlı analiz et (yaklaşık 5–6 dk)");
+  if(!k.compatible||!canliHazir)b.disabled=true;const n=el("div");
+  goster(el("h2",{},"Yüklenen APK"),el("dl",{},el("dt",{},"Dosya"),el("dd",{},k.file),el("dt",{},"Paket"),el("dd",{},k.package),el("dt",{},"Boyut"),el("dd",{},k.size<1048576?Math.ceil(k.size/1024)+" KB":(k.size/1048576).toLocaleString("tr-TR",{maximumFractionDigits:1})+" MB"),el("dt",{},"SDK"),el("dd",{},"en düşük "+(k.min_sdk||"?")+", hedef "+(k.target_sdk||"?")),el("dt",{},"SHA-256"),el("dd",{class:"mono"},k.sha256)),
+  k.compatible?null:el("div",{class:"uyari"},"Bu APK emülatörümüzde çalışmaz: "+k.reason),
+  k.compatible&&!canliHazir?el("div",{class:"uyari"},"Bu bilgisayarda canlı analiz hazır değil. Eksikleri görmek için sağ üstteki düğmeye basın."):null,
+  k.recorded?el("p",{},"Bu APK veri setimizde var; kayıtlı koşusunu hemen değerlendirebilirsiniz."):null,
+  el("div",{class:"sira"},b,k.recorded?el("button",{class:"yan",type:"button",onclick:()=>kayitli(k.sha256)},"Kayıtlı koşudan sonucu göster"):null),n)}
+
+const ADIM={acilis:"Emülatör açılıyor",temizlik:"Temiz başlangıç yükleniyor, ağ kilidi kuruluyor",kurulum:"Uygulama kuruluyor",baslatma:"Kancalar takılıyor",izleme:"Uygulama izleniyor",kayit:"Kayıtlar toplanıyor",model:"Model karar veriyor"};
+async function izle(){clearTimeout(sayac);mesgul=true;let i;try{i=await api("/api/is")}catch(e){sayac=setTimeout(izle,3000);return}
+  if(i.state==="bitti"){mesgul=false;return sonuc(i.result)}
+  if(i.state==="hata"){mesgul=false;return goster(el("h2",{},"Analiz tamamlanamadı"),hata(i.error))}
+  if(i.state!=="calisiyor"){mesgul=false;return}
+  const t0=Math.max(0,...Object.entries(i.since).filter(([o])=>i.stage[o]==="izleme").map(x=>x[1]));const g=t0?Math.min(i.duration,i.now-t0):0;const bit=["kayit","model"].includes(i.stage.A);
+  goster(el("h2",{},"Canlı analiz: "+i.package),el("p",{class:"soft"},"Geçen süre "+Math.floor((i.now-i.started)/60)+" dk "+Math.floor((i.now-i.started)%60)+" sn. Pencereyi kapatmayın."),
+   el("div",{class:"cubuk"},el("i",{style:"width:"+(bit?100:100*g/i.duration)+"%"})),el("p",{class:"soft"},"İzleme: "+Math.floor(bit?i.duration:g)+" / "+i.duration+" sn"),
+   el("div",{class:"serit"},["A","B"].map(o=>{const c=i.live[o]||{events:0,recent:[]};return el("div",{class:"ort "+o},el("h3",{},o==="A"?"Ortam A: düz emülatör":"Ortam B: gerçekçi telefon"),el("div",{class:"adim"},ADIM[i.stage[o]]||""),el("div",{class:"sayac"},sayi(c.events)),el("div",{class:"soft"},"kaydedilen olay"),el("div",{class:"son"},c.recent.length?"Son görülenler: "+c.recent.join(", "):""))})));
+  sayac=setTimeout(izle,1500)}
+
+function olcek(p){return el("div",{class:"olcek",role:"img","aria-label":"Zararlı skoru "+yuzde(p)},el("i",{style:"left:"+100*p+"%"}),el("em",{style:"left:"+Math.min(94,Math.max(6,100*p))+"%"},yuzde(p)),el("span",{style:"left:0"},"temiz"),el("span",{style:"left:50%;transform:translateX(-50%)"},"karar eşiği"),el("span",{style:"right:0"},"zararlı"))}
+function tablo(b,s){return el("table",{},el("thead",{},el("tr",{},el("th",{},b),el("th",{class:"s"},"Ortam A"),el("th",{class:"s"},"Ortam B"))),el("tbody",{},s.map(r=>el("tr",(r.A>0)!==(r.B>0)?{class:"fark"}:{},el("td",{},r.name),el("td",{class:"s"},sayi(r.A)),el("td",{class:"s"},sayi(r.B))))))}
+function sonuc(r){const a=r.A,k=r.comparison,m=Math.max(...a.reasons.map(x=>Math.abs(x.effect)),.001),yakin=Math.abs(a.score-r.threshold)<.15;
+  const dogru=r.truth&&(r.truth.label==="zararli")===a.malicious;
+  goster(el("p",{class:"soft"},(r.mode==="canli"?"Canlı analiz, "+Math.floor(r.seconds/60)+" dk "+r.seconds%60+" sn":"Kayıtlı koşu")+" · "+r.package),
+   el("div",{class:"karar "+(a.malicious?"kotu":"iyi")},a.malicious?"Zararlı":"Temiz"),
+   el("p",{},"Modelin kararı, Ortam A'daki davranışa göre."),olcek(a.score),
+   yakin?el("div",{class:"uyari"},"Skor karar eşiğine yakın; model bu uygulamada kararsız."):null,
+   r.truth?el("p",{},el("b",{},"Gerçek etiket: "),r.truth.label==="zararli"?"zararlı ("+r.truth.family+")":"temiz",dogru?" — model doğru bildi.":" — model yanıldı."):null,
+   r.B?el("p",{},el("b",{},"Ortam B kaydıyla skor: "),yuzde(r.B.score)+" ("+(r.B.malicious?"zararlı":"temiz")+")",r.B.malicious!==a.malicious?". İki ortam farklı karar verdi.":""):el("div",{class:"uyari"},"Ortam B kaydı tamamlanamadı; karşılaştırma eksiktir."),
+   el("p",{class:"soft"},a.excluded?"Dürüst sınav: bu uygulama"+(a.excluded>1?" ve akrabaları ("+a.excluded+" APK)":"")+" eğitimden çıkarıldı, model kalan "+a.train_apks+" APK ile yeniden eğitildi ("+a.train_seconds.toLocaleString("tr-TR")+" sn).":"Model "+a.train_apks+" APK ile eğitildi; bu uygulama aralarında yok."),
+   !r.truth?el("div",{class:"uyari"},a.malicious?"Kesin hüküm değildir. Model mağaza uygulamalarında sık yanılıyor: APKPure'dan aldığımız 22 temiz uygulamanın 8'ine zararlı dedi.":"Kesin hüküm değildir. Zararlı kodunu sonradan indiren uygulamalar temiz görünebilir (ör. Joker ailesi)."):null,
+   el("h3",{},"Kararı en çok etkileyen kayıtlar"),el("table",{},el("thead",{},el("tr",{},el("th",{},"Kayıt (Ortam A)"),el("th",{class:"s"},"Sayı"),el("th",{},"← temiz | zararlı →"))),el("tbody",{},a.reasons.map(x=>el("tr",{},el("td",{},x.label),el("td",{class:"s"},sayi(x.count)),el("td",{},el("div",{class:"etki",role:"img","aria-label":x.effect>0?"zararlıya iter":"temize iter"},el("div",{},x.effect<0?el("i",{class:"n",style:"width:"+100*-x.effect/m+"%"}):""),el("div",{},x.effect>0?el("i",{class:"p",style:"width:"+100*x.effect/m+"%"}):""))))))),
+   r.B?[el("h3",{},"İki ortamda ne yaptı?"),el("p",{class:"soft"},"Yeşil satırlar yalnızca bir ortamda görülen davranışlardır. Tek koşudaki fark şans eseri de olabilir."),
+    k.api.length?tablo("Hassas davranış",k.api.slice(0,15)):el("p",{},"İzlenen hassas davranış görülmedi."),
+    k.checks.length?el("div",{style:"margin-top:18px"},tablo("Ortamı yoklama (emülatör mü?)",k.checks.slice(0,10))):null,
+    el("div",{style:"margin-top:18px"},tablo("Ağ ve sistem",[...k.net,{name:"Sistem çağrısı",...k.syscalls}]))]:null)}
+hazirlik();izle();
+</script>
+</body>
+</html>

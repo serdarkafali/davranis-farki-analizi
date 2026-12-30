@@ -33,6 +33,18 @@ model classifies each APK.
 Full report (Turkish): [docs/rapor/BMT440_Proje_Raporu_v4.pdf](docs/rapor/BMT440_Proje_Raporu_v4.pdf). Reproduce the v4 tables without an emulator or database: `uv run python scripts/v4_rapor.py`.
 
 
+## Try it: web interface
+
+```powershell
+uv run python -m dfa arayuz        # http://localhost:8600
+```
+
+- **Recorded samples (no emulator needed):** pick any of the 987 usable APKs. The APK and its relatives are removed from
+  the training set, the model is retrained on the rest, and the verdict, the score, the most influential records and the
+  A/B comparison are shown.
+- **Live analysis:** upload an APK. It runs for 180 s in both emulators and the model scores the recording (5–6 min).
+  Setup steps: [ARAYUZ.md](ARAYUZ.md); it refuses to start if the network isolation cannot be verified.
+
 Full tables: `sonuclar/<campaign>/`. Decision records explain every choice ([docs/adr](docs/adr/)).
 
 ## Architecture

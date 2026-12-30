@@ -542,6 +542,33 @@ def pozitif_kontrol(tekrar: int = typer.Option(3, help="Her APK her ortamda kaç
     konsol.print(f"Yazıldı: {run(ayarlar().sonuc_dir / 'pozitif_kontrol', tekrar)}")
 
 
+@app.command("arayuz")
+def arayuz(
+    port: int = typer.Option(8600, help="Yerel adresin portu"),
+    pencereli: bool = typer.Option(False, help="Canlı koşuda emülatör pencerelerini göster"),
+    tarayici: bool = typer.Option(True, help="Tarayıcıyı kendiliğinden aç"),
+):
+    """Web arayüzü: APK yükle, iki emülatörde koştur, modelin kararını gör (http://localhost:8600)."""
+    import os
+
+    # Model v4 verisiyle eğitildi; yeni koşu da birebir v4 ayarlarıyla yapılmalı. Kayıtlar ayrı klasöre gider.
+    os.environ |= {
+        "KAMPANYA": "arayuz",
+        "B_KATMANLAR": "hepsi",
+        "AG_GERCEKCI": "1",
+        "TETIKLE": "1",
+        "TEKRAR_SAYISI": "1",
+        "ANALIZ_SURESI": "180",
+        "EMU_PENCERELI": "1" if pencereli else "0",
+    }
+    ayarlar.cache_clear()
+    _log_ayarla(False)
+    from .arayuz.sunucu import serve
+
+    konsol.print(f"[green]Arayüz: http://localhost:{port}[/green]  (kapatmak için Ctrl+C)")
+    serve(port, tarayici)
+
+
 @app.command("tekrar-kosusu")
 def tekrar_kosusu(apk_sayisi: int = 10, tekrar: int = 3):
     """Tekrarlanabilirlik deneyi: seçilen APK'lar aynı ortamda birden çok kez analiz edilir."""

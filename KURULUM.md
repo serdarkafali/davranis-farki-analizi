@@ -102,6 +102,15 @@ Kontrol karşılaştırması (v2k penceresinde): `.\.venv\Scripts\python.exe -m 
 
 Bütün çıktılar `sonuclar\<kampanya>\` altına yazılır; depoda hepsinin bizim ürettiğimiz kopyası vardır.
 
+## 4b) Web arayüzü
+
+```powershell
+uv run python -m dfa arayuz                # tarayıcıda http://localhost:8600 açılır; kapatmak için Ctrl+C
+uv run python -m dfa arayuz --pencereli    # canlı analizde emülatör pencereleri de görünür
+```
+
+Gerekenler ve adımlar tek sayfada: [ARAYUZ.md](ARAYUZ.md). Kayıtlı örnekler için yalnızca `uv sync` yeterlidir.
+
 ## 5) Süreler (bizim bilgisayarımızda)
 
 | İş | Süre |
