@@ -134,6 +134,33 @@ def biten_tekrarlar(sha256: str, sure: int) -> set[int]:
     return {int(r[0]) for r in satirlar}
 
 
+_TAM_TEKRAR = (  # bu APK'nın ilk :n tekrarından kaçı iki ortamda da başarısız olmadan kayıtlı?
+    "(SELECT count(*) FROM (SELECT k.tekrar FROM kosu k WHERE k.sha256=apk.sha256 AND k.sure_hedef=:d "
+    "AND k.tekrar < :n AND k.durum<>'basarisiz' GROUP BY k.tekrar HAVING count(DISTINCT k.ortam)=2) t)"
+)
+
+
+def turu_bitenleri_kapat(tur: int, sure: int) -> int:
+    """`tur` sayıda tekrarı zaten bitmiş ama kuyrukta duran APK'ları 'tamam' yapar.
+
+    Tur 2 yarıda durdurulunca kuyrukta tur 2'yi bekleyen APK'lar kalır. Bu işaretleme yapılmazsa yeniden
+    başlatmada bunlar tur 1'de baştan koşulur ve eski kaydın üzerine yazılır.
+    """
+    with oturum() as s:
+        return s.execute(
+            text(f"UPDATE apk SET durum='tamam' WHERE durum='bekliyor' AND {_TAM_TEKRAR} >= :n"),
+            {"n": tur, "d": sure},
+        ).rowcount  # type: ignore[attr-defined]
+
+
+def cok_turlu_mu() -> bool:
+    """Bu veritabanında birinci turdan sonrası koşulmuş mu?"""
+    with oturum() as s:
+        return bool(
+            s.execute(text("SELECT EXISTS (SELECT 1 FROM kosu WHERE tekrar BETWEEN 1 AND 89)")).scalar_one()
+        )
+
+
 def eksik_turlari_kuyruga_al(tur: int, sure: int) -> int:
     """`tur` sayıda tekrarı tamamlanmamış 'tamam' APK'ları kuyruğa geri koyar (tur tur koşma).
 
@@ -142,12 +169,7 @@ def eksik_turlari_kuyruga_al(tur: int, sure: int) -> int:
     """
     with oturum() as s:
         return s.execute(
-            text(
-                "UPDATE apk SET durum='bekliyor', deneme=0 WHERE durum='tamam' AND ("
-                "SELECT count(*) FROM (SELECT k.tekrar FROM kosu k WHERE k.sha256=apk.sha256 AND k.sure_hedef=:d "
-                "AND k.tekrar < :n AND k.durum<>'basarisiz' GROUP BY k.tekrar "
-                "HAVING count(DISTINCT k.ortam)=2) t) < :n"
-            ),
+            text(f"UPDATE apk SET durum='bekliyor', deneme=0 WHERE durum='tamam' AND {_TAM_TEKRAR} < :n"),
             {"n": tur, "d": sure},
         ).rowcount  # type: ignore[attr-defined]
 
