@@ -6,7 +6,7 @@
 ## Bağlam
 
 Tekrar deneyi (10 APK × 3 tekrar) A-B farkının doğal gürültünün yalnızca ~1,3 katı olduğunu
-gösterdi; D vektörü modele bilgi katmadı (ADR-0008). Hocamız ve literatür, emülatörü ele veren
+gösterdi; D vektörü modele bilgi katmadı (ADR-0008). Dersin hocası ve literatür, emülatörü ele veren
 en yaygın ipuçları olarak sabit konumu, hareketsiz sensörleri ve x86 CPU/emülatör GPU adını
 gösteriyor. v1'in B ortamında konum ve sensörler sabitti, CPU bilgisi x86 görünüyordu.
 

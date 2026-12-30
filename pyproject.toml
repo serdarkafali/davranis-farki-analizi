@@ -71,7 +71,7 @@ ignore = [
     "RUF001", "RUF002", "RUF003",  # Turkish characters are flagged as "ambiguous": false alarm
     "S101",   # assert is how tests check things
     "E501",   # line length is handled by the formatter (ruff format)
-    "S603", "S607",  # running adb/emulator subprocesses is the point of this project; inputs come from our own code
+    "S603", "S607",  # running adb/emulator subprocesses is the point of this project; inputs come from the project code
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -79,7 +79,7 @@ ignore = [
 # The fake-network container deliberately listens on all interfaces (DNS 53, HTTP 80, HTTPS 443)
 # and writes its certificate to the container's own /tmp; it is not exposed externally (ADR-0003).
 "docker/sahte_ag/*" = ["S104", "S108"]
-# The appended query fragment is built only from integers that come from our code (no SQL injection); values are bind parameters.
+# The appended query fragment is built only from integers that come from the project code (no SQL injection); values are bind parameters.
 "dfa/db/oturum.py" = ["S608"]
 
 # ------------------------------------------------------------------ mypy

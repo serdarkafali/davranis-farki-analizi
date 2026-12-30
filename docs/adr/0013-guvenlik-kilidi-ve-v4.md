@@ -31,7 +31,7 @@
   E > 0 ve E ≥ 0,4 (Disarm) duyarlılık analizidir.
 - Eşik v3 verisi görüldükten sonra seçildiği için sonuç, v3'te bulunmayan APK'larda ayrıca raporlanır.
 - D için gürültü kontrolü: `D_tek` (B0 − A0) ile `AA_tek` (A1 − A0) karşılaştırılır.
-- **Pozitif kontrol:** kendi yazdığımız üç zararsız APK. Emülatör görünce susan sürüm yakalanmalı, hiçbir şeyi kontrol
+- **Pozitif kontrol:** kendi yazdığım üç zararsız APK. Emülatör görünce susan sürüm yakalanmalı, hiçbir şeyi kontrol
   etmeyen sürüm yakalanmamalı. Sınav geçilmeden v4 başlatılmaz.
 
 ### v4 kampanyası

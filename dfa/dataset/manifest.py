@@ -5,7 +5,7 @@ Sonraki asamada `dfa db-yukle` komutu bu dosyayi PostgreSQL'e aktarir.
 
 Hocanin 8. maddesi (SHA-256 ile eslestirme) burada baslar: birincil anahtar `sha256`.
 Hocanin 10. maddesi (iliskili APK'lar train/test'e dagilmasin) icin `paket`,
-`sertifika_sha256` ve `aile` alanlarini simdiden tutuyoruz; model asamasinda
+`sertifika_sha256` ve `aile` alanlarini simdiden tutuyorum; model asamasinda
 gruplama bu alanlarla yapilacak.
 """
 
@@ -47,7 +47,7 @@ ALANLAR = [f.name for f in fields(ManifestSatiri)]
 class Manifest:
     """Is parcacigi guvenli (thread-safe) CSV manifestosu.
 
-    - `var_mi(sha)`: daha once indirildiyse tekrar indirmeyiz (yeniden baslatilabilir indirme).
+    - `var_mi(sha)`: daha once indirildiyse tekrar indirmem (yeniden baslatilabilir indirme).
     - `ekle(satir)`: satiri hemen diske yazar; indirme yarida kesilse bile kayip olmaz.
     """
 

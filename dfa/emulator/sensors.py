@@ -1,7 +1,7 @@
 """Ortam B için gerçekçi sensör ve cihaz bilgisi senaryosu (v2).
 
 Neden? Literatürde emülatörü ele veren en yaygın ipucu sabit konum ve hareketsiz sensörlerdir:
-gerçek bir telefon cebinde yürürken GPS noktası değişir, ivmeölçer titrer, pil azalır. Hocamız da
+gerçek bir telefon cebinde yürürken GPS noktası değişir, ivmeölçer titrer, pil azalır. Dersin hocası da
 sensörlerin gerçekçi olmasını istedi. v1'deki B ortamında konum ve sensörler sabitti.
 
 Bu modül iki iş yapar:

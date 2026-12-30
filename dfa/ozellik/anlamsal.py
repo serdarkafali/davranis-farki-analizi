@@ -11,7 +11,7 @@ olarak karşılaştırır ve rastgele adları genelleştirir. Burada da öyle:
   dns:ornek.com (sorgu ya da istek), baglan:1.2.3.4:443     ağ hedefleri (loopback ve sistem DNS'i hariç)
   api:SmsManager.sendTextMessage         izlenen hassas API
 
-Ortam KONTROLÜ girişimleri (`kontrol_*`) bilerek alınmaz: kontrol A'da da B'de de yapılır; aradığımız,
+Ortam KONTROLÜ girişimleri (`kontrol_*`) bilerek alınmaz: kontrol A'da da B'de de yapılır; aradığım,
 kontrolden SONRA davranışın değişip değişmediğidir.
 """
 

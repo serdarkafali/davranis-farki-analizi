@@ -2,7 +2,7 @@
 
 | | A) Kayıtlı örnekler | B) Asıl çalışma (canlı analiz) |
 |---|---|---|
-| Ne yapar? | Daha önce iki ortamda koşturduğumuz 987 APK'nın **kaydını** modele verir. APK yeniden çalışmaz; model o anda eğitilir ve karar verir | Yüklenen **yeni APK'yı** iki emülatörde 180 saniye çalıştırır, kaydeder, sonra model karar verir |
+| Ne yapar? | Daha önce iki ortamda koşturduğum 987 APK'nın **kaydını** modele verir. APK yeniden çalışmaz; model o anda eğitilir ve karar verir | Yüklenen **yeni APK'yı** iki emülatörde 180 saniye çalıştırır, kaydeder, sonra model karar verir |
 | Kurulum | Basit: yalnızca Python. `baslat.bat` bunu kendisi yapar | Docker, Android emülatörü ve Frida gerekir; B bölümündeki adımlar elle yapılır |
 
 **`baslat.bat` yalnızca A bölümü içindir;** Docker'ı ve emülatörü kurmaz. Sistemin asıl çalışmasını görmek için B bölümünü izleyin.
@@ -88,7 +88,7 @@ uv run python -m dfa arayuz
 ```
 
 1. Sağ üstte **"Canlı analiz hazır"** yazmalıdır. "Eksik" yazıyorsa düğmeye basın; neyin eksik olduğu ve komutu görünür.
-2. APK'yı sayfaya bırakın. İlk deneme için zararsız test uygulamamız: `pozitif_kontrol\apk\kontrol_acik.apk`.
+2. APK'yı sayfaya bırakın. İlk deneme için zararsız test uygulamam: `pozitif_kontrol\apk\kontrol_acik.apk`.
 3. "Canlı analiz et" düğmesine basın. İki emülatör açılır, uygulama 180 saniye izlenir, sonra model karar verir.
    Toplam 5–6 dakika sürmesi beklenir.
 
@@ -104,7 +104,7 @@ uv run python -m dfa arayuz
 
 - Karar, Ortam A kaydıyla verilir. Skor %50 ve üstüyse "Zararlı" yazar.
 - **Kesin hüküm değildir.** Eğitimdeki temiz uygulamaların çoğu F-Droid'den geldiği için mağaza uygulamalarında yanlış
-  alarm yüksektir (APKPure'dan aldığımız 22 temiz uygulamanın 8'i). Kendi küçük test uygulamalarımıza da "zararlı" diyebilir.
+  alarm yüksektir (APKPure'dan aldığım 22 temiz uygulamanın 8'i). Kendi küçük test uygulamalarıma da "zararlı" diyebilir.
 - Uygulama ilk 30 saniyede kapanırsa karar verilmez.
 
 ## Sınama durumu

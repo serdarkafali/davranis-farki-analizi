@@ -27,7 +27,7 @@ foreach ($p in $programlar) {
         -Program $p.FullName | Out-Null
     Write-Host "Engellendi: $($p.FullName)"
 }
-# Ekip calismasindan kalan, bilgisayari disariya acan eski izinler (artik gerekmiyor)
+# Cok bilgisayarli kurulumdan kalan, bilgisayari disariya acan eski izinler (artik gerekmiyor)
 foreach ($eski in "DFA Tailscale", "DFA Postgres+Panel") {
     if (Get-NetFirewallRule -DisplayName $eski -ErrorAction SilentlyContinue) {
         Remove-NetFirewallRule -DisplayName $eski

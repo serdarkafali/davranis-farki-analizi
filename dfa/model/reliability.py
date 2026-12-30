@@ -13,6 +13,7 @@ Sorulara cevap verir:
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -35,7 +36,7 @@ from .veri import Veri, veri_kur
 log = logging.getLogger(__name__)
 
 FEATURE_SETS = ("A", "B", "A+B", "D", "A+D")
-# (daha zayıf, daha güçlü) çiftleri: asıl iddiamız "D, A'ya bilgi katıyor mu?" sorusu
+# (daha zayıf, daha güçlü) çiftleri: asıl iddiam "D, A'ya bilgi katıyor mu?" sorusu
 PAIRS = (("A", "A+D"), ("A", "B"), ("A", "A+B"), ("D", "A+D"))
 TEST_METRICS = ("f1", "mcc", "pr_auc")
 
@@ -79,9 +80,11 @@ def paired_tests(scores: dict[str, FoldScores], pairs: Sequence[tuple[str, str]]
 
 
 SUBSETS = ("all", "x86", "unique", "x86_unique")
+# ARM işlemcili bilgisayarların worker adları; veritabanındaki ada göre `.env` ile değiştirilebilir
+ARM_WORKERS = tuple(w.strip() for w in os.getenv("ARM_WORKERS", "mac-arm").split(",") if w.strip())
 
 
-def select_subset(v: Veri, subset: str, arm_workers: Sequence[str] = ("enes",)) -> Veri:
+def select_subset(v: Veri, subset: str, arm_workers: Sequence[str] = ARM_WORKERS) -> Veri:
     """Veri setinin bir alt kümesini seçer (hocanın "aynı donanım" ve "aynı paket tek" şartları için).
 
     * `all`: hepsi.
@@ -94,7 +97,12 @@ def select_subset(v: Veri, subset: str, arm_workers: Sequence[str] = ("enes",)) 
         raise ValueError(f"Bilinmeyen alt küme: {subset} (geçerli: {', '.join(SUBSETS)})")
     maske = np.ones(len(v.meta), dtype=bool)
     if subset in ("x86", "x86_unique"):
-        maske &= ~v.meta["worker"].str.lower().isin([w.lower() for w in arm_workers]).to_numpy()
+        arm = v.meta["worker"].str.lower().isin([w.lower() for w in arm_workers]).to_numpy()
+        if not arm.any():  # yanlış ad verilirse ARM koşuları sessizce içeride kalmasın
+            log.warning(
+                "ARM worker bulunamadı: %s. Doğru adı --arm-worker ile verin.", ", ".join(arm_workers)
+            )
+        maske &= ~arm
     if subset in ("unique", "x86_unique"):
         meta = v.meta.assign(_i=np.arange(len(v.meta)))[maske].sort_values("sha256")
         dolu = meta["paket"].fillna("") != ""
@@ -109,7 +117,7 @@ def run(
     seeds: tuple[int, ...] = (1, 2, 3, 4, 5),
     fast: bool = False,
     subset: str = "all",
-    arm_workers: Sequence[str] = ("enes",),
+    arm_workers: Sequence[str] = ARM_WORKERS,
 ) -> None:
     """Tüm güvenilirlik deneylerini çalıştırır ve `sonuclar/m1[_altküme]/` altına yazar."""
     cikti = ayarlar().sonuc_dir / ("m1" if subset == "all" else f"m1_{subset}")
@@ -204,7 +212,7 @@ def run_d_variants(
     seeds: tuple[int, ...] = (1, 2, 3, 4, 5),
     fast: bool = False,
     subset: str = "all",
-    arm_workers: Sequence[str] = ("enes",),
+    arm_workers: Sequence[str] = ARM_WORKERS,
 ) -> Path:
     """D'nin farklı tanımlarını A ile aynı bölmelerde karşılaştırır. Çıktı: sonuclar/<kampanya>/m1_d[_altküme]/"""
     cikti = ayarlar().sonuc_dir / ("m1_d" if subset == "all" else f"m1_d_{subset}")

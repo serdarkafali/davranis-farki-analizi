@@ -34,8 +34,7 @@ Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `style`, `ci`.
 
 - **English:** identifiers, code comments, commit messages, pull requests, issues, README and
   other documentation.
-- **Turkish:** docstrings and ADRs (`docs/adr/`), because they are written for the course instructor
-  and the team.
+- **Turkish:** docstrings and ADRs (`docs/adr/`), because they are written for the course instructor.
 
 ## Code rules
 

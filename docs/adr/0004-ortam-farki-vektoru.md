@@ -6,7 +6,7 @@
 ## Bağlam
 
 Aynı APK'yı A (sade emülatör) ve B (gerçek telefon gibi) ortamında çalıştırıp davranış farkını
-modellemek istiyoruz. Ham sayılar çok dağınıktır: bir sistem çağrısı 3 kez, bir diğeri 100.000 kez
+modellemek istiyorum. Ham sayılar çok dağınıktır: bir sistem çağrısı 3 kez, bir diğeri 100.000 kez
 geçebilir ve çoğu özellik sıfırdır.
 
 ## Karar

@@ -1,6 +1,6 @@
 """Güvenilir değerlendirme araçları (M1).
 
-Neden bu modül var? v1'de tek bir 5 katlı çapraz doğrulama ve F1 ile karar verdik. Üç sorun vardı:
+Neden bu modül var? v1'de tek bir 5 katlı çapraz doğrulama ve F1 ile karar verdim. Üç sorun vardı:
 
 1. Sınıflar dengesiz (≈%70 zararlı); Accuracy ve F1 bunu gizleyebilir. Bu yüzden MCC, dengeli
    doğruluk, PR-AUC ve "belirli yanlış alarm oranında yakalama" (TPR@FPR) de raporlanır.
@@ -97,7 +97,7 @@ def group_bootstrap_ci(
 ) -> pd.DataFrame:
     """Gruplu bootstrap ile her metrik için %95 güven aralığı.
 
-    Örnekleri değil **grupları** yeniden örnekleriz: aynı paketin sürümleri birbirine benzediği için
+    Örnekleri değil **grupları** yeniden örneklerim: aynı paketin sürümleri birbirine benzediği için
     tek tek örneklemek aralığı olduğundan dar gösterirdi. Çıktı sütunları: metric, value, low, high.
     """
     rng = np.random.default_rng(seed)

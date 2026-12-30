@@ -71,7 +71,7 @@ def manifesti_yukle() -> tuple[int, int]:
                     abiler=s.abiler,
                     internet_izni=bool(s.internet_izni),
                     # öncelik: SHA'dan türetilmiş sözde-rastgele sıra -> iyi/zararlı karışık işlenir,
-                    # yarıda kalsak bile elimizdeki örneklem dengeli olur
+                    # yarıda kalsa bile elimdeki örneklem dengeli olur
                     oncelik=int(s.sha256[8:20], 16),
                 )
             )

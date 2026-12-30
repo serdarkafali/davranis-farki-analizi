@@ -532,7 +532,7 @@ def guvenlik_kontrol():
 
 @app.command("pozitif-kontrol")
 def pozitif_kontrol(tekrar: int = typer.Option(3, help="Her APK her ortamda kaç kez koşulsun")):
-    """Boru hattı bilinen bir kaçınmayı yakalıyor mu? Kendi zararsız test APK'larımızı A ve B'de koşar.
+    """Boru hattı bilinen bir kaçınmayı yakalıyor mu? Kendi zararsız test APK'larımı A ve B'de koşar.
     Çıktı: sonuclar/<kampanya>/pozitif_kontrol/"""
     _log_ayarla(False)
     from .emulator.guvenlik import on_kontrol
@@ -644,7 +644,9 @@ def degerlendir(
     alt_kume: str = typer.Option(
         "all", help="all | x86 (ARM çıkar) | unique (paket başına tek APK) | x86_unique | hepsi (dördü de)"
     ),
-    arm_worker: str = typer.Option("enes", help="ARM bilgisayarların worker adları (virgülle)"),
+    arm_worker: str = typer.Option(
+        "mac-arm", envvar="ARM_WORKERS", help="ARM bilgisayarların worker adları (virgülle)"
+    ),
 ):
     """Güvenilirlik deneyi: tekrarlı çapraz doğrulama, A vs A+D testi, güven aralığı,
     aile dışarıda bırakma. Çıktı: sonuclar/m1[_altküme]/m1_rapor.md"""

@@ -5,7 +5,7 @@ izni almadan asıl işine başlamaz ve Monkey bu izin ekranlarını geçemez. Ku
 zamanı izinlerini verir; aşağıdakiler ise ayrı "özel erişimler"dir.
 
 Uygulama BAŞLADIKTAN sonra verilir (Frida ve strace bağlandıktan sonra): önceden verilseydi sistem servisi
-bağlamak için uygulamayı bizden önce başlatırdı ve izlenmeyen bir süreç oluşurdu. A ve B'de birebir aynıdır.
+bağlamak için uygulamayı benden önce başlatırdı ve izlenmeyen bir süreç oluşurdu. A ve B'de birebir aynıdır.
 Ayar: `.env` içinde `TETIKLE=1`. Sıra: `tetikle_once` (kurulumdan sonra, başlatmadan önce), `tetikle_sonra` (başladıktan sonra).
 """
 
@@ -69,7 +69,7 @@ def tetikle_once(adb: Adb, paket: str) -> dict[str, int]:
 def tetikle_sonra(adb: Adb, paket: str) -> dict[str, int]:
     """Uygulama BAŞLADIKTAN sonra verilenler: Erişilebilirlik, bildirim dinleyici, cihaz yöneticisi.
 
-    Önceden verilseydi sistem servisi bağlamak için uygulamayı bizden (Frida'dan) önce başlatırdı.
+    Önceden verilseydi sistem servisi bağlamak için uygulamayı benden (Frida'dan) önce başlatırdı.
     """
     sayac = {"erisilebilirlik": 0, "bildirim": 0, "yonetici": 0}
     servisler = _sorgu(adb, "services", ERISILEBILIRLIK, paket)

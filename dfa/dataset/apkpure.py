@@ -7,7 +7,7 @@ iyi huylu sınıf yalnızca küçük, açık kaynaklı uygulamalardan oluşmaz.
 
 Sınırlar (bilerek):
   * Yalnızca DÜZ APK alınır. Büyük uygulamaların çoğu APKPure'da "XAPK" (bölünmüş paket) olarak
-    gelir; hattımız tek APK kurar, bu yüzden XAPK'lar elenir ve nedeni kaydedilir.
+    gelir; hattım tek APK kurar, bu yüzden XAPK'lar elenir ve nedeni kaydedilir.
   * Her APK SHA-256 ile VirusTotal'da sorgulanır (anahtar `.env` içinde `VT_API_KEY`).
     "zararlı" çıkan elenir; VirusTotal'ın bilmediği dosya `bilinmiyor` olarak işaretlenir ve
     seçim aşamasında (`dfa v2-sec`) kabul edilip edilmeyeceği ayrıca belirlenir.

@@ -97,7 +97,7 @@ HTML = b"<!doctype html><html><head><meta charset=utf-8><title>Welcome</title></
 def cevap_sec(yontem: str, yol: str) -> tuple[int, str, bytes]:
     """(durum kodu, içerik türü, gövde). İstenen dosya türüne uygun, küçük ama geçerli bir cevap.
 
-    Çalıştırılabilir indirmeler (.apk, .dex, .jar, .so, .zip, .bin) için 404 verilir: elimizde gerçek bir
+    Çalıştırılabilir indirmeler (.apk, .dex, .jar, .so, .zip, .bin) için 404 verilir: elimde gerçek bir
     yük yok ve uydurma bir dosya göndermek zararlının davranışını gerçek dışı yönlere sokardı.
     """
     p = yol.split("?", 1)[0].lower()

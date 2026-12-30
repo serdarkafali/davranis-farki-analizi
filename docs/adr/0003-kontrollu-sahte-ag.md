@@ -5,9 +5,9 @@
 
 ## Bağlam
 
-Zararlı yazılım çalıştırıyoruz. Hocanın 7. maddesi izole VM ve kontrollü ağ istiyor. Ayrıca gerçek
+Zararlı yazılım çalıştırıyorum. Hocanın 7. maddesi izole VM ve kontrollü ağ istiyor. Ayrıca gerçek
 internet ortamdan bağımsız farklar üretir: komut sunucusu (C2) bir ortamda cevap verirken
-diğerinde vermeyebilir, içerik zamanla değişir. Bu, ortam farkını ölçmemizi bozar.
+diğerinde vermeyebilir, içerik zamanla değişir. Bu, ortam farkını ölçmemi bozar.
 
 ## Karar
 
@@ -29,8 +29,8 @@ Ağ iki katmanda kontrol edilir:
 ## Sonuçlar
 
 - Trafik emülatör dışına çıkmadığı için pcap neredeyse boş kaldı (toplam ~1,8 MB). Ağ bilgisini
-  uygulamanın içinden Frida ile ölçüyoruz. Bu yüzden pcap özellikleri modele bilgi katmıyor.
-- Gerçek C2 cevabı beklenen davranışlar (ikinci aşama indirme, komut bekleme) görülemez; bulduğumuz
+  uygulamanın içinden Frida ile ölçüyorum. Bu yüzden pcap özellikleri modele bilgi katmıyor.
+- Gerçek C2 cevabı beklenen davranışlar (ikinci aşama indirme, komut bekleme) görülemez; bulduğum
   fark bu yönüyle bir alt sınırdır. Raporda sınırlama olarak belirtilir.
 - **Önerilen genişletme:** DROP yerine `DNAT` ile her dış IP'yi sahte sunucuya yönlendirmek
   (sinkhole) ve trafiği tek noktada kaydetmek. Bu, pcap'i anlamlı kılar. Pilot koşuyla denenecek.

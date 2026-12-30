@@ -61,7 +61,7 @@ tr.fark td{background:#f5f9f3}
     </section>
     <section style="margin-top:16px">
       <h2>Kayıtlı örnek dene</h2>
-      <p class="soft">Daha önce iki ortamda koşturduğumuz APK'lar. Emülatör gerekmez.</p>
+      <p class="soft">Daha önce iki ortamda koşturduğum APK'lar. Emülatör gerekmez.</p>
       <div class="sira"><button class="yan" type="button" data-rast="zararli">Rastgele zararlı</button><button class="yan" type="button" data-rast="iyi">Rastgele temiz</button></div>
       <input id="ara" type="search" placeholder="Paket adı, aile ya da SHA ara" aria-label="Kayıtlı örneklerde ara">
       <ul id="liste"></ul>
@@ -110,9 +110,9 @@ async function yukle(f){if(!f||mesgul)return;mesgul=true;goster(el("p",{},f.name
 function kimlik(k){const b=el("button",{class:"ana",type:"button",onclick:async()=>{b.disabled=true;try{await api("/api/canli?sha="+k.sha256,true);izle()}catch(e){b.disabled=false;n.replaceChildren(hata(e))}}},"Canlı analiz et (yaklaşık 5–6 dk)");
   if(!k.compatible||!canliHazir)b.disabled=true;const n=el("div");
   goster(el("h2",{},"Yüklenen APK"),el("dl",{},el("dt",{},"Dosya"),el("dd",{},k.file),el("dt",{},"Paket"),el("dd",{},k.package),el("dt",{},"Boyut"),el("dd",{},k.size<1048576?Math.ceil(k.size/1024)+" KB":(k.size/1048576).toLocaleString("tr-TR",{maximumFractionDigits:1})+" MB"),el("dt",{},"SDK"),el("dd",{},"en düşük "+(k.min_sdk||"?")+", hedef "+(k.target_sdk||"?")),el("dt",{},"SHA-256"),el("dd",{class:"mono"},k.sha256)),
-  k.compatible?null:el("div",{class:"uyari"},"Bu APK emülatörümüzde çalışmaz: "+k.reason),
+  k.compatible?null:el("div",{class:"uyari"},"Bu APK emülatörümde çalışmaz: "+k.reason),
   k.compatible&&!canliHazir?el("div",{class:"uyari"},"Bu bilgisayarda canlı analiz hazır değil. Eksikleri görmek için sağ üstteki düğmeye basın."):null,
-  k.recorded?el("p",{},"Bu APK veri setimizde var; kayıtlı koşusunu hemen değerlendirebilirsiniz."):null,
+  k.recorded?el("p",{},"Bu APK veri setimde var; kayıtlı koşusunu hemen değerlendirebilirsiniz."):null,
   el("div",{class:"sira"},b,k.recorded?el("button",{class:"yan",type:"button",onclick:()=>kayitli(k.sha256)},"Kayıtlı koşudan sonucu göster"):null),n)}
 
 const ADIM={acilis:"Emülatör açılıyor",temizlik:"Temiz başlangıç yükleniyor, ağ kilidi kuruluyor",kurulum:"Uygulama kuruluyor",baslatma:"Kancalar takılıyor",izleme:"Uygulama izleniyor",kayit:"Kayıtlar toplanıyor",model:"Model karar veriyor"};
@@ -137,7 +137,7 @@ function sonuc(r){const a=r.A,k=r.comparison,m=Math.max(...a.reasons.map(x=>Math
    r.truth?el("p",{},el("b",{},"Gerçek etiket: "),r.truth.label==="zararli"?"zararlı ("+r.truth.family+")":"temiz",dogru?" — model doğru bildi.":" — model yanıldı."):null,
    r.B?el("p",{},el("b",{},"Ortam B kaydıyla skor: "),yuzde(r.B.score)+" ("+(r.B.malicious?"zararlı":"temiz")+")",r.B.malicious!==a.malicious?". İki ortam farklı karar verdi.":""):el("div",{class:"uyari"},"Ortam B kaydı tamamlanamadı; karşılaştırma eksiktir."),
    el("p",{class:"soft"},a.excluded?"Dürüst sınav: bu uygulama"+(a.excluded>1?" ve akrabaları ("+a.excluded+" APK)":"")+" eğitimden çıkarıldı, model kalan "+a.train_apks+" APK ile yeniden eğitildi ("+a.train_seconds.toLocaleString("tr-TR")+" sn).":"Model "+a.train_apks+" APK ile eğitildi; bu uygulama aralarında yok."),
-   !r.truth?el("div",{class:"uyari"},a.malicious?"Kesin hüküm değildir. Model mağaza uygulamalarında sık yanılıyor: APKPure'dan aldığımız 22 temiz uygulamanın 8'ine zararlı dedi.":"Kesin hüküm değildir. Zararlı kodunu sonradan indiren uygulamalar temiz görünebilir (ör. Joker ailesi)."):null,
+   !r.truth?el("div",{class:"uyari"},a.malicious?"Kesin hüküm değildir. Model mağaza uygulamalarında sık yanılıyor: APKPure'dan aldığım 22 temiz uygulamanın 8'ine zararlı dedi.":"Kesin hüküm değildir. Zararlı kodunu sonradan indiren uygulamalar temiz görünebilir (ör. Joker ailesi)."):null,
    el("h3",{},"Kararı en çok etkileyen kayıtlar"),el("table",{},el("thead",{},el("tr",{},el("th",{},"Kayıt (Ortam A)"),el("th",{class:"s"},"Sayı"),el("th",{},"← temiz | zararlı →"))),el("tbody",{},a.reasons.map(x=>el("tr",{},el("td",{},x.label),el("td",{class:"s"},sayi(x.count)),el("td",{},el("div",{class:"etki",role:"img","aria-label":x.effect>0?"zararlıya iter":"temize iter"},el("div",{},x.effect<0?el("i",{class:"n",style:"width:"+100*-x.effect/m+"%"}):""),el("div",{},x.effect>0?el("i",{class:"p",style:"width:"+100*x.effect/m+"%"}):""))))))),
    r.B?[el("h3",{},"İki ortamda ne yaptı?"),el("p",{class:"soft"},"Yeşil satırlar yalnızca bir ortamda görülen davranışlardır. Tek koşudaki fark şans eseri de olabilir."),
     k.api.length?tablo("Hassas davranış",k.api.slice(0,15)):el("p",{},"İzlenen hassas davranış görülmedi."),

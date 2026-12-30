@@ -5,7 +5,7 @@
 
 ## Bağlam
 
-Hocanın sunum geri bildirimi ve kendi incelememiz, v1 verisinin bazı sınırlarını gösterdi:
+Hocanın sunum geri bildirimi ve kendi incelemem, v1 verisinin bazı sınırlarını gösterdi:
 
 1. Aynı paket adının farklı sürümleri veri setinde bulunabiliyor.
 2. İyi ve kötü sayısı dengesiz (625 zararlı, 270 iyi).
@@ -30,7 +30,7 @@ Hocanın sunum geri bildirimi ve kendi incelememiz, v1 verisinin bazı sınırla
 
 - Hocanın 1., 10. maddeleri ve sunumdaki tutarsızlık eleştirileri doğrudan karşılanır.
 - Bilgisayar süresi v1'in birkaç katı olur; önce 50 APK'lık pilotla süre ölçülür.
-- Enes'in ARM bilgisayarı bu kampanyada kullanılmaz.
+- ARM işlemcili bilgisayar (Mac) bu kampanyada kullanılmaz.
 
 ## Uygulama notları (veri hattı)
 
@@ -46,7 +46,7 @@ Hocanın sunum geri bildirimi ve kendi incelememiz, v1 verisinin bazı sınırla
   seçmek de sonuca bağlı olmayan bir kural olurdu ama bu, hangi sürümlerin indirilebildiğine bağlı
   olduğu için tekrarlanabilir değildir.
 - **İyi huylu kaynaklar** eşit paylaştırılır (F-Droid / APKPure); biri tükenirse diğeri doldurur.
-- **APKPure:** yalnızca düz APK alınır; XAPK (bölünmüş paket) reddedilir çünkü hattımız tek APK kurar.
+- **APKPure:** yalnızca düz APK alınır; XAPK (bölünmüş paket) reddedilir çünkü hattım tek APK kurar.
   Bu, büyük ticari uygulamaları dışarıda bırakır ve veri setindeki "popüler uygulama" oranını
   düşürür. Bu sınır raporda açıkça yazılacaktır. Engellenirse `dfa ice-aktar <klasör>` ile elle
   indirilen APK'lar aynı hattan geçirilir.

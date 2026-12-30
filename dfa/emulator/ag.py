@@ -25,7 +25,7 @@ def ca_dosyasi(sahte_ag_kayit: Path) -> Path | None:
 
 
 def ca_betigi(ad: str) -> str:
-    """Sistem sertifika klasörünün üzerine, eski sertifikalar + bizim CA'mızı içeren bir tmpfs bağlar.
+    """Sistem sertifika klasörünün üzerine, eski sertifikalar + benim CA'mı içeren bir tmpfs bağlar.
 
     Android 11'de /system salt okunurdur; tmpfs bağlamak dosya sistemini değiştirmez ve emülatör anlık
     görüntüye döndüğünde kendiliğinden kaybolur. Zaten bağlıysa (dosya varsa) hiçbir şey yapmaz.

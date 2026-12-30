@@ -100,5 +100,5 @@ Aşamalar sırayla bir öncekinin alt kümesidir. **Grup sayısı APK sayısı d
 | worker          |   iyi |   zararli |   total |   iyi_pct |   zararli_pct |
 |:----------------|------:|----------:|--------:|----------:|--------------:|
 | DESKTOP-V4F38UA |   248 |       521 |     769 |      32.2 |          67.8 |
-| enes            |   191 |       525 |     716 |      26.7 |          73.3 |
-| harun           |   113 |       250 |     363 |      31.1 |          68.9 |
+| mac-arm         |   191 |       525 |     716 |      26.7 |          73.3 |
+| windows-2       |   113 |       250 |     363 |      31.1 |          68.9 |

@@ -197,7 +197,7 @@ class App:
         if up is None or not up["path"].exists():
             raise UserError("Önce APK'yı yükleyin.")
         if not up["info"]["compatible"]:
-            raise UserError(f"Bu APK emülatörümüzde çalışmaz: {up['info']['reason']}")
+            raise UserError(f"Bu APK emülatörümde çalışmaz: {up['info']['reason']}")
         missing = [i["name"] for i in self.readiness() if not i["ok"]]
         if missing:
             raise UserError("Canlı analiz başlatılmadı. Eksik: " + "; ".join(missing))
@@ -283,7 +283,7 @@ def run_problem(status: str, error: str, died: float) -> str:
             f"Uygulama emülatöre kurulamadı ya da başlatılamadı, bu yüzden karar verilemez. Ayrıntı: {error}"
         )
     if 0 <= died < 30:
-        return f"Uygulama {died:.0f}. saniyede kapandı. 30 saniyeden kısa kayıtla karar vermiyoruz (rapor, bölüm 5.2)."
+        return f"Uygulama {died:.0f}. saniyede kapandı. 30 saniyeden kısa kayıtla karar vermiyorum (rapor, bölüm 5.2)."
     return f"Kayıt eksik kaldığı için karar verilemez. {error}".strip()
 
 

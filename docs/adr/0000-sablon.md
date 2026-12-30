@@ -5,11 +5,11 @@
 
 ## Bağlam
 
-Hangi sorunu çözüyoruz? Hangi kısıtlar var (hocanın maddeleri, süre, donanım)?
+Hangi sorunu çözüyorum? Hangi kısıtlar var (hocanın maddeleri, süre, donanım)?
 
 ## Karar
 
-Ne yapacağız? Tek ve net cümlelerle.
+Ne yapacağım? Tek ve net cümlelerle.
 
 ## Düşünülen seçenekler
 

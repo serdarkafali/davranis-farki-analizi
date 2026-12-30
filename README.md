@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/serdarkafali/davranis-farki-analizi/actions/workflows/ci.yml/badge.svg)](https://github.com/serdarkafali/davranis-farki-analizi/actions/workflows/ci.yml)
 
-BMT440 Mobile Security course project: Serdar Kafalı, Harun Reşit Mercan, Enes Özmekik.
+BMT440 Mobile Security course project: Serdar Kafalı.
 
 > **Step-by-step setup (Turkish):** [KURULUM.md](KURULUM.md) · **Frida hooks:** [docs/kancalar.md](docs/kancalar.md)
 > **Docs:** [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Decision records (ADR, Turkish)](docs/adr/) · [Contributing](CONTRIBUTING.md)

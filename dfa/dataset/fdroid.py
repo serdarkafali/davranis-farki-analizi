@@ -1,14 +1,14 @@
 """F-Droid'den iyi huylu (zararsiz) APK'lari otomatik toplar.
 
 Neden F-Droid? Kayit/onay gerektirmez, her APK'nin SHA-256'si imzali indekste yazar
-(indirdigimizin dogru dosya oldugunu dogrulayabiliriz) ve kaynak kodu acik oldugu icin
+(indirdigimin dogru dosya oldugunu dogrulayabilirim) ve kaynak kodu acik oldugu icin
 "davranisi bilinen zararsiz APK" sartini (hocanin 5. maddesi) en iyi karsilayan kaynaktir.
 
 Secim kurallari:
   - Her paketin en guncel surumu
   - minSdk <= emulator API, ABI uyumlu
   - INTERNET izni olanlar oncelikli: ag fark vektorunun iyi huylularda ~0 ciktigini
-    gosterebilmek icin ag kullanan uygulamalara ihtiyacimiz var
+    gosterebilmek icin ag kullanan uygulamalara ihtiyacim var
   - Kategoriler arasi donusumlu secim (tek turde uygulama yigilmasin)
 """
 

@@ -1,13 +1,13 @@
 # Kurulum ve çalıştırma (adım adım)
 
-Bu belge projeyi sıfırdan, **bizim çalıştırdığımız şekilde** başka bir bilgisayarda çalıştırmak içindir.
+Bu belge projeyi sıfırdan, **benim çalıştırdığım şekilde** başka bir bilgisayarda çalıştırmak içindir.
 Her şey tek klasörde durur: kod, veri (`data/`), emülatör imajları (`avd/`) ve Python ortamı (`.venv/`).
 
 > Belge kurulum amaçlı olduğu için Türkçedir (ADR-0006'daki "kullanıcıya dönük kurulum belgesi" istisnası).
 
 ## 0) Gerekenler
 
-| Bileşen | Bizim kullandığımız | Not |
+| Bileşen | Benim kullandığım | Not |
 |---|---|---|
 | İşletim sistemi | Windows 10/11 (64 bit) | Sanallaştırma BIOS'ta açık olmalı |
 | İşlemci / bellek | 20 mantıksal çekirdek, 32 GB RAM | 2 çift (4 emülatör) için en az 16 çekirdek ve 32 GB önerilir; 1 çift için 16 GB yeter |
@@ -100,7 +100,7 @@ docker compose exec postgres createdb -U dfa dfa_v2
 
 Kontrol karşılaştırması (v2k penceresinde): `.\.venv\Scripts\python.exe -m dfa kontrol-karsilastir`.
 
-Bütün çıktılar `sonuclar\<kampanya>\` altına yazılır; depoda hepsinin bizim ürettiğimiz kopyası vardır.
+Bütün çıktılar `sonuclar\<kampanya>\` altına yazılır; depoda hepsinin benim ürettiğim kopyası vardır.
 
 ## 4b) Web arayüzü
 
@@ -111,7 +111,7 @@ uv run python -m dfa arayuz --pencereli    # canlı analizde emülatör pencerel
 
 Gerekenler ve adımlar tek sayfada: [ARAYUZ.md](ARAYUZ.md). Kayıtlı örnekler için yalnızca `uv sync` yeterlidir.
 
-## 5) Süreler (bizim bilgisayarımızda)
+## 5) Süreler (benim bilgisayarımda)
 
 | İş | Süre |
 |---|---|

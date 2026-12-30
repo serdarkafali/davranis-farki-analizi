@@ -1,13 +1,13 @@
-# ADR-0001: Mimari kararları ADR ile kaydediyoruz
+# ADR-0001: Mimari kararları ADR ile kaydediyorum
 
 - **Durum:** Kabul edildi
 - **Tarih:** 2026-12-12
 
 ## Bağlam
 
-Sunumda hoca, yaptığımız bazı seçimlerin nedenini sordu ve bazı cevaplar elimizde hazır değildi
+Sunumda hoca, yaptığım bazı seçimlerin nedenini sordu ve bazı cevaplar elimde hazır değildi
 (örneğin fark vektöründeki log1p dönüşümü, gruplama, ağ kısıtlaması). Kararların gerekçesi
-konuşmalarda ve kafamızda kalıyordu.
+konuşmalarda ve kafamda kalıyordu.
 
 ## Karar
 

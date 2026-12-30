@@ -7,9 +7,9 @@
 
 v1'de sonuç tek bir 5 katlı bölmeden çıkan F1 ile verildi (A+B + HistGB: 0,944). Üç zayıflık vardı:
 
-1. Tek bölme şansa bağlıdır; "0,944" mü "0,93" mü bilmiyoruz.
+1. Tek bölme şansa bağlıdır; "0,944" mü "0,93" mü bilmiyorum.
 2. Sınıflar dengesiz (%70 zararlı). Her şeye "zararlı" diyen model Accuracy'de %70 alır.
-3. Ana iddiamız "emülatör farkı (D) A'ya bilgi katıyor" idi, ama A ile A+D hiç istatistiksel
+3. Ana iddiam "emülatör farkı (D) A'ya bilgi katıyor" idi, ama A ile A+D hiç istatistiksel
    olarak karşılaştırılmadı. Ayrıca zararlı aileleri gruplanmadığı için model, tanıdık bir
    aileyi yakalıyor olabilir; yeni bir aileyi yakalayıp yakalamadığı bilinmiyor.
 

@@ -7,7 +7,7 @@
 v2 ve kontrol karşılaştırması (sonuclar/v2, sonuclar/v2k) A–B farkının ortalamada tekrar gürültüsü
 düzeyinde kaldığını gösterdi. Literatür (Lumus 2018, Ruggia ve ark. 2024) kaçamak davranışın zararlıların
 küçük bir kısmında görüldüğünü, ve bu davranışın ancak zararlı asıl akışına geçtiğinde ölçülebildiğini
-bildiriyor. Bizim kurulumumuzda zararlıların asıl akışa geçmesini engelleyen üç sorun bulundu:
+bildiriyor. Benim kurulumumda zararlıların asıl akışa geçmesini engelleyen üç sorun bulundu:
 
 1. **Cihaz kendini internetsiz sanıyordu.** Android, `generate_204` adresinden tam olarak 204 bekler.
    Eski sahte ağ her isteğe 200 döndürüyordu; ağ "doğrulanmamış" kalıyordu. "İnternet yoksa bekle" diyen

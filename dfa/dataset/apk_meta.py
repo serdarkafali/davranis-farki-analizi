@@ -1,8 +1,8 @@
 """APK'nin icinden kimlik bilgilerini cikarir ve emulatorde calisip calismayacagina karar verir.
 
-Bu bir STATIK ANALIZ DEGILDIR: davranis ozelligi cikarmiyoruz. Sadece hocanin istedigi
+Bu bir STATIK ANALIZ DEGILDIR: davranis ozelligi cikarmiyorum. Sadece hocanin istedigi
 "Android surumu (minSdk/targetSdk) ve ABI uygunlugu" filtresini ve gruplama icin gereken
-paket adi / imza sertifikasini okuyoruz.
+paket adi / imza sertifikasini okuyorum.
 """
 
 from __future__ import annotations

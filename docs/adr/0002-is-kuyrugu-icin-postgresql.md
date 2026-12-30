@@ -25,6 +25,6 @@ Kuyruk, `apk` tablosunun kendisidir. Bir worker, `durum='bekliyor'` olan en önc
 ## Sonuçlar
 
 - Basit ve gözlemlenebilir: kuyruk durumu bir SQL sorgusu.
-- Binlerce iş/saniye gerekseydi yetersiz kalırdı; bizde iş başına ~3,5 dakika olduğu için sorun değil.
+- Binlerce iş/saniye gerekseydi yetersiz kalırdı; bende iş başına ~3,5 dakika olduğu için sorun değil.
 - Henüz yok: işin ne zaman başladığını gösteren ayrı "kira" kaydı ve worker kalp atışı
   (yalnızca `alinma` zamanı var). Gözlemlenebilirlik milestone'unda eklenecek.

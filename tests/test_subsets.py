@@ -17,7 +17,7 @@ def _veri() -> Veri:
             "aile": ["X"] * 6,
             "grup_id": list("123456"),
             "paket": ["p1", "p1", "p2", "", "", "p3"],
-            "worker": ["DESKTOP", "enes", "harun", "ENES", "harun", "enes"],
+            "worker": ["DESKTOP", "mac-arm", "windows-2", "MAC-ARM", "windows-2", "mac-arm"],
             "y": [1, 1, 1, 1, 1, 0],
         }
     )
@@ -26,7 +26,7 @@ def _veri() -> Veri:
 
 
 def test_x86_removes_arm_workers_case_insensitively():
-    v = select_subset(_veri(), "x86", ("enes",))
+    v = select_subset(_veri(), "x86", ("mac-arm",))
     assert list(v.meta["sha256"]) == ["a", "c", "e"]
     assert len(v.XA) == len(v.XB) == 3 and list(v.XA.index) == [0, 1, 2]
 
@@ -37,7 +37,7 @@ def test_unique_keeps_smallest_sha_per_package_and_keeps_empty_packages():
 
 
 def test_x86_unique_combines_both():
-    v = select_subset(_veri(), "x86_unique", ("enes",))
+    v = select_subset(_veri(), "x86_unique", ("mac-arm",))
     assert list(v.meta["sha256"]) == ["a", "c", "e"]
     assert v.XB.iloc[0, 0] == 1  # XB satırı meta ile hizalı
 

@@ -6,7 +6,7 @@ Bu belge hocanın "kaç kanca kullanılıyor, hangi kancayı nereden aldınız?"
 
 - **Kancaların kodu bu projede yazıldı** (`ajanlar/cekirdek.js`). Frida CodeShare'den ya da başka bir
   depodan hazır betik kopyalanmadı. Hazır betikler genellikle tek bir ortamda sahteleme yapar ve olay
-  kaydetmez; bizim tasarımımızda aynı kancanın iki ortamda aynı olayı kaydetmesi gerekiyordu
+  kaydetmez; benim tasarımımda aynı kancanın iki ortamda aynı olayı kaydetmesi gerekiyordu
   (aşağıdaki "tasarım kuralı").
 - **Teknik:** Java kancaları `frida-java-bridge` (`Java.use(...).overloads[i].implementation`), native
   kancalar `Interceptor.attach` ile kurulur. Bir metodun bütün aşırı yüklemeleri (overload) kancalanır.
