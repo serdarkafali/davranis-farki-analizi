@@ -28,6 +28,10 @@ model classifies each APK.
 | v2 | 676 APKs, one per package, balanced, family cap 30, realistic B | A F1 0.828, A+D 0.830 (p = 0.94): the difference vector does not improve a single-environment model |
 | v2k | Same 100 APKs, B layers off (control) | Mean A–B difference stays at re-run noise level (0.27 vs 0.28) |
 | v3 | Same 100 APKs, realistic network, triggers, 3 repeats per environment | Probe: 0/36 known emulator checks fire in B (23/36 in A). Per-sample evasion: 17 % of malware vs 8 % of benign (p = 0.31); 18 malware-only behaviour differences, none in benign apps |
+| v4 | 1200 APKs with unique package and code, balanced, isolation lock, responsive fake network | A F1 0.925 (MCC 0.87); A+D adds nothing (p = 0.62); D is no better than an A–A noise difference (p = 0.74). Optimistic for store apps: 36 % false alarms on 22 APKPure apps vs 1.7 % on F-Droid. Rounds 2–3 are incomplete |
+
+Full report (Turkish): [docs/rapor/BMT440_Proje_Raporu_v4.pdf](docs/rapor/BMT440_Proje_Raporu_v4.pdf). Reproduce the v4 tables without an emulator or database: `uv run python scripts/v4_rapor.py`.
+
 
 Full tables: `sonuclar/<campaign>/`. Decision records explain every choice ([docs/adr](docs/adr/)).
 

@@ -1,0 +1,5 @@
+sinif,alan,n,en_dusuk,medyan,en_yuksek
+iyi,min_sdk,600,1,24.0,30
+iyi,target_sdk,600,23,36.0,37
+zararli,min_sdk,600,8,21.0,29
+zararli,target_sdk,599,18,30.0,36

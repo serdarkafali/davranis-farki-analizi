@@ -1,0 +1,10 @@
+baseline,candidate,metric,baseline_mean,candidate_mean,diff,ci95_low,ci95_high,p_value,n_pairs
+Yalnız statik (7 bilgi),Statik + dinamik,f1,0.924,0.954,0.03,0.0029,0.0571,0.0337,10
+Yalnız statik (7 bilgi),Statik + dinamik,mcc,0.8674,0.9195,0.0521,0.0075,0.0966,0.0267,10
+Yalnız statik (7 bilgi),Statik + dinamik,pr_auc,0.9793,0.9892,0.0099,-0.0009,0.0207,0.0677,10
+Yalnız dinamik (A),Statik + dinamik,f1,0.923,0.954,0.031,0.001,0.061,0.044,10
+Yalnız dinamik (A),Statik + dinamik,mcc,0.8669,0.9195,0.0526,-0.0041,0.1093,0.0652,10
+Yalnız dinamik (A),Statik + dinamik,pr_auc,0.9818,0.9892,0.0074,-0.0007,0.0154,0.0688,10
+Yalnız statik (7 bilgi),Yalnız dinamik (A),f1,0.924,0.923,-0.001,-0.0443,0.0422,0.9576,10
+Yalnız statik (7 bilgi),Yalnız dinamik (A),mcc,0.8674,0.8669,-0.0006,-0.0814,0.0803,0.9878,10
+Yalnız statik (7 bilgi),Yalnız dinamik (A),pr_auc,0.9793,0.9818,0.0025,-0.0103,0.0154,0.6645,10

@@ -449,7 +449,13 @@ def calistir(
     ),
 ):
     """Toplu analiz: her çift için ayrı bir worker süreci açar. Ctrl+C ile güvenle durur, kaldığı yerden devam eder."""
-    from .db.oturum import bekleyen_sayisi, eksik_turlari_kuyruga_al, yarim_kalanlari_geri_sar
+    from .db.oturum import (
+        bekleyen_sayisi,
+        cok_turlu_mu,
+        eksik_turlari_kuyruga_al,
+        turu_bitenleri_kapat,
+        yarim_kalanlari_geri_sar,
+    )
     from .emulator.guvenlik import on_kontrol
 
     on_kontrol()  # yalıtım doğrulanmadan hiçbir zararlı çalıştırılmaz
@@ -459,11 +465,14 @@ def calistir(
     if geri:
         konsol.print(f"[yellow]Önceki durdurmadan yarım kalan {geri} APK kuyruğa geri sarıldı.[/yellow]")
     if not tur:
+        if ay.tekrar_sayisi == 1 and cok_turlu_mu():
+            raise typer.BadParameter("bu kampanya tur tur koşuluyor; `calistir --tur 3` kullanın")
         _workerlari_calistir(n)
         return
     import os
 
     for t in range(1, tur + 1):
+        turu_bitenleri_kapat(t, ay.analiz_suresi)  # önce: sonraki turu bekleyenler bu turda koşulmasın
         eksik_turlari_kuyruga_al(t, ay.analiz_suresi)
         kalan = bekleyen_sayisi()
         if not kalan:

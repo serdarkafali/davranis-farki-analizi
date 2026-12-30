@@ -1,0 +1,3 @@
+model,egitim_apk,test_apk,agac_iterasyon,en_dusuk_test_kaybi_iterasyonu,en_dusuk_test_kaybi,test_f1_400,egitim_sn,test_tahmin_ms,apk_basina_ms
+LightGBM,790,197,400,108,0.1114,0.9721,4.04,6.1,0.03
+RandomForest,790,197,400,25,,0.9482,1.5,57.1,0.29

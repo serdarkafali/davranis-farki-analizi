@@ -1,0 +1,5 @@
+model,egitim_apk,test_apk,egitim_sn,test_ms,test_f1
+LightGBM,790,197,1.511,5.993,0.972
+XGBoost,790,197,1.418,52.303,0.972
+HistGB,790,197,4.329,8.137,0.98
+RandomForest,790,197,1.224,66.679,0.965
