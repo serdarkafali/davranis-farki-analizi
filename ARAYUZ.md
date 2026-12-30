@@ -1,7 +1,11 @@
 # Web arayüzünü çalıştırma
 
-Arayüz iki şekilde kullanılır. **A bölümü** her bilgisayarda birkaç dakikada kurulur. **B bölümü** yeni bir APK
-yükleyip gerçekten çalıştırmak içindir ve emülatör kurulumu ister.
+| | A) Kayıtlı örnekler | B) Asıl çalışma (canlı analiz) |
+|---|---|---|
+| Ne yapar? | Daha önce iki ortamda koşturduğumuz 987 APK'nın **kaydını** modele verir. APK yeniden çalışmaz; model o anda eğitilir ve karar verir | Yüklenen **yeni APK'yı** iki emülatörde 180 saniye çalıştırır, kaydeder, sonra model karar verir |
+| Kurulum | Basit: yalnızca Python. `baslat.bat` bunu kendisi yapar | Docker, Android emülatörü ve Frida gerekir; B bölümündeki adımlar elle yapılır |
+
+**`baslat.bat` yalnızca A bölümü içindir;** Docker'ı ve emülatörü kurmaz. Sistemin asıl çalışmasını görmek için B bölümünü izleyin.
 
 ## A) Kayıtlı örneklerle deneme (emülatör gerekmez)
 
@@ -19,7 +23,7 @@ Git yoksa projeyi [ZIP olarak indirip](https://github.com/serdarkafali/davranis-
 çıkarın, klasörün içinde PowerShell açın ve `pip install uv` satırından devam edin.
 "uv tanınmıyor" hatası çıkarsa `uv` yerine `python -m uv` yazın (ör. `python -m uv sync`).
 
-> **İsteğe bağlı kolaylık:** Aynı adımları `baslat.bat` dosyası da yapar; klasörde çift tıklamak yeterlidir (Python kurulu
+> **İsteğe bağlı kolaylık:** Yalnızca bu bölümün (A) adımlarını `baslat.bat` dosyası da yapar; klasörde çift tıklamak yeterlidir (Python kurulu
 > olmalıdır). Çalışmazsa yukarıdaki komutları kullanın.
 
 Sonra:

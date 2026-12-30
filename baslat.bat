@@ -1,7 +1,15 @@
 @echo off
 rem Tek tikla kurulum ve calistirma: bagimliliklari kurar, web arayuzunu acar.
-rem Emulator gerekmez; kayitli 987 ornek denenebilir. Ayrinti: ARAYUZ.md
+rem YALNIZCA kayitli 987 ornek icindir; Docker ve emulator KURMAZ. Ayrinti: ARAYUZ.md
 cd /d "%~dp0"
+echo ----------------------------------------------------------------------
+echo  Bu dosya yalnizca KAYITLI ORNEKLERI gosteren web arayuzunu acar.
+echo  APK'lar yeniden calistirilmaz; model, onceden kaydedilen davranisa bakar.
+echo.
+echo  Yeni bir APK yukleyip gercekten calistirmak icin emulator, Docker ve
+echo  Frida kurulumu gerekir. Adimlar: ARAYUZ.md, B bolumu
+echo ----------------------------------------------------------------------
+echo.
 set "PY=python"
 where py >nul 2>nul && set "PY=py"
 %PY% --version >nul 2>nul || (
