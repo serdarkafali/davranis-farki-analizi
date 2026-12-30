@@ -1,0 +1,4 @@
+baseline,candidate,metric,baseline_mean,candidate_mean,diff,ci95_low,ci95_high,p_value,n_pairs
+A - A (iki koşu),D = B - A (aynı an),f1,0.8154,0.8169,0.0015,-0.057,0.0601,0.9561,15
+A - A (iki koşu),D = B - A (aynı an),mcc,0.6804,0.6958,0.0154,-0.0831,0.1139,0.7423,15
+A - A (iki koşu),D = B - A (aynı an),pr_auc,0.9025,0.9227,0.0203,-0.0203,0.0608,0.3018,15
