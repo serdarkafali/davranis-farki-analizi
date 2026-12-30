@@ -1,0 +1,4 @@
+feature_set,f1_mean,f1_std,mcc_mean,pr_auc_mean
+Yalnız statik (7 bilgi),0.924,0.0226,0.8674,0.9793
+Yalnız dinamik (A),0.923,0.026,0.8669,0.9818
+Statik + dinamik,0.954,0.0115,0.9195,0.9892
