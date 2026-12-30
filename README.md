@@ -36,7 +36,7 @@ Full report (Turkish): [docs/rapor/BMT440_Proje_Raporu_v4.pdf](docs/rapor/BMT440
 ## Try it: web interface
 
 ```powershell
-uv run python -m dfa arayuz        # http://localhost:8600
+uv run python -m dfa arayuz        # http://localhost:8600 (or double-click baslat.bat on Windows)
 ```
 
 - **Recorded samples (no emulator needed):** pick any of the 987 usable APKs. The APK and its relatives are removed from

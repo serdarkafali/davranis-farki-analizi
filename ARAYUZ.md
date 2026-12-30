@@ -15,11 +15,22 @@ uv sync
 uv run python -m dfa arayuz
 ```
 
+Git yoksa projeyi [ZIP olarak indirip](https://github.com/serdarkafali/davranis-farki-analizi/archive/refs/heads/main.zip)
+çıkarın, klasörün içinde PowerShell açın ve `pip install uv` satırından devam edin.
+"uv tanınmıyor" hatası çıkarsa `uv` yerine `python -m uv` yazın (ör. `python -m uv sync`).
+
+> **İsteğe bağlı kolaylık:** Aynı adımları `baslat.bat` dosyası da yapar; klasörde çift tıklamak yeterlidir (Python kurulu
+> olmalıdır). Çalışmazsa yukarıdaki komutları kullanın.
+
+Sonra:
+
 1. Tarayıcıda `http://localhost:8600` açılır (açılmazsa adresi elle yazın). Model birkaç saniyede hazırlanır.
 2. "Rastgele zararlı" ya da "Rastgele temiz" düğmesine basın veya listeden bir APK seçin.
 3. Seçilen APK eğitimden çıkarılır, model kalanlarla yeniden eğitilir ve karar ekrana gelir.
 
-Kapatmak için PowerShell'de `Ctrl+C`. Sağ üstteki "Canlı analiz kapalı" yazısı bu bölüm için normaldir.
+`lib_lightgbm.dll` ile ilgili bir hata çıkarsa Microsoft Visual C++ Redistributable (x64) kurun.
+
+Kapatmak için açılan pencerede `Ctrl+C`. Sağ üstteki "Canlı analiz kapalı" yazısı bu bölüm için normaldir.
 
 ## B) Yeni bir APK yükleyip çalıştırma (canlı analiz)
 
